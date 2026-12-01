@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -25,8 +26,8 @@ test('a released version cannot change', (t) => {
 test('sync pins a copy, check notices a change, and nothing edited is overwritten', (t) => {
   const lib = temp(t), site = temp(t), dir = path.join(lib, 'parts/p/releases');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'p-1.0.0.js'), 'one');
-  fs.writeFileSync(path.join(dir, 'p-1.1.0.js'), 'two');
+  release({ name: 'p', version: '1.0.0' }, Buffer.from('one'), dir);
+  release({ name: 'p', version: '1.1.0' }, Buffer.from('two'), dir);
   assert.equal(check(site).length, 1);
   assert.equal(sync('p@1.0.0', 'js', site, lib).file, 'js/p-1.0.0.js');
   assert.deepEqual(check(site), []);
@@ -37,5 +38,20 @@ test('sync pins a copy, check notices a change, and nothing edited is overwritte
   assert.match(check(site)[0], /missing/);
   sync('p@1.1.0', 'js', site, lib);
   assert.deepEqual(check(site), []);
-  for (const bad of [['p', 'js'], ['p@9.9.9', 'js'], ['../p@1.0.0', 'js'], ['p@1.0.0', '../out'], ['p@1.0.0']]) assert.throws(() => sync(...bad, ...(bad.length < 2 ? [undefined] : []), site, lib));
+  const tampered = path.join(dir, 'p-1.0.0.js');
+  fs.writeFileSync(tampered, 'oops');
+  assert.throws(() => sync('p@1.0.0', 'js', site, lib), /does not match its release/);
+  const bad = [['p', 'js', /^use:/], ['p@1.1.0', undefined, /^use:/], ['../p@1.0.0', 'js', /^use:/], ['p@9.9.9', 'js', /no release/], ['p@1.1.0', '../out', /inside the site/]];
+  for (const [spec, folder, why] of bad) assert.throws(() => sync(spec, folder, site, lib), { message: why });
+});
+test('a deleted release cannot be rebuilt with different bytes', (t) => {
+  const part = { name: 'p', version: '1.0.0' }, dir = temp(t);
+  fs.rmSync(release(part, Buffer.from('a'), dir));
+  assert.throws(() => release(part, Buffer.from('b'), dir), /already released/);
+  release(part, Buffer.from('a'), dir);
+});
+test('--check fails even when the library is reached through a link', (t) => {
+  const site = temp(t), link = path.join(temp(t), 'lib');
+  fs.symlinkSync(path.resolve(import.meta.dirname, '..'), link, 'junction');
+  assert.equal(spawnSync(process.execPath, [path.join(link, 'scripts/sync.mjs'), '--check'], { cwd: site }).status, 1);
 });

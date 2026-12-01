@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const LOCK = 'goh-parts.lock.json';
 const sha256 = (f) => createHash('sha256').update(fs.readFileSync(f)).digest('hex');
@@ -26,6 +26,8 @@ export function sync(spec, folder, site, library = path.resolve(import.meta.dirn
   if (!name || !folder) throw new Error('use: sync.mjs <part>@<version> <folder in the site>');
   const from = path.join(library, 'parts', name, 'releases', `${name}-${version}.js`);
   if (!fs.existsSync(from)) throw new Error(`${name} ${version} has no release`);
+  const sums = JSON.parse(fs.readFileSync(path.join(path.dirname(from), 'checksums.json'), 'utf8'));
+  if (sums[version] !== sha256(from)) throw new Error(`${name} ${version} does not match its release`);
   const to = path.resolve(site, folder, path.basename(from)), inside = path.relative(site, to);
   if (inside.startsWith('..') || path.isAbsolute(inside)) throw new Error('the folder must be inside the site');
   const pins = read(site), old = pins[name], sum = sha256(from);
@@ -38,7 +40,8 @@ export function sync(spec, folder, site, library = path.resolve(import.meta.dirn
   return pins[name];
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Real paths, so a linked library still runs (and --check can't pass by doing nothing).
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   try {
     const site = process.cwd();
     if (process.argv[2] === '--check') {

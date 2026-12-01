@@ -40,4 +40,8 @@ Append-only: add new dated entries directly above the marker.
   stay out of this repo; the public tests use a made-up theme.
 - 2026-12-01: A plain mouse wheel scrolls the page. Ctrl or Cmd with the wheel zooms.
 
+- 2026-12-01: The repo starts **private**, kept ready to go public at any time. Supersedes "public now".
+- 2026-12-01: From the fresh-eyes review: each photo gets a new `img`, so a late load can't show the wrong one; released
+  files are checked against `releases/checksums.json`; `--release` takes one part by name.
+
 <!-- END-OF-LOG: append new dated entries directly above this line -->

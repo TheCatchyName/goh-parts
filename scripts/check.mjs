@@ -6,11 +6,10 @@ import * as pw from 'playwright-core';
 import './site.mjs';
 
 const OUT = path.resolve(import.meta.dirname, '../site/dist');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 const headers = Object.fromEntries(fs.readFileSync(path.join(OUT, '_headers'), 'utf8').split(/\r?\n/).filter((l) => /^\s+\S+:/.test(l)).map((l) => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));
 const server = http.createServer((q, w) => {
   let f = new URL(q.url, 'http://x').pathname;
-  if (f === '/favicon.ico') return w.writeHead(204).end();
   if (f === '/blank') return w.writeHead(200, { ...headers, 'content-type': 'text/html' }).end('<!doctype html><title>t</title><body></body>');
   if (f.endsWith('/')) f += 'index.html';
   const file = path.join(OUT, f);
@@ -126,8 +125,34 @@ for (const name of process.argv[2] ? [process.argv[2]] : ['chromium', 'webkit', 
   ok('moved in the page, it still works', await p.evaluate(() => { const t = document.querySelector('goh-photo-focus'); const d = document.createElement('div'); document.body.prepend(d); d.append(t); return t.querySelectorAll('input').length === 3 && !!t.crop; }));
   ok('a clone has one set of pieces and works', await p.evaluate(async () => { const t = document.querySelector('goh-photo-focus'), c = t.cloneNode(true); document.body.append(c); await new Promise((r) => setTimeout(r, 300)); return c.querySelectorAll('input').length === 3 && !!c.crop; }));
   ok('works inside a shadow root', await p.evaluate(async () => { const h = document.createElement('div'); document.body.append(h); const r = h.attachShadow({ mode: 'open' }); r.innerHTML = '<goh-photo-focus src="/wide.svg"></goh-photo-focus>'; await new Promise((r) => setTimeout(r, 300)); return !!r.firstChild.crop && getComputedStyle(r.querySelector('.goh-photo-focus-label')).display === 'flex'; }));
-  ok('a missing photo fires photoerror and hides the old one', await p.evaluate(() => new Promise((r) => { const t = document.querySelector('goh-photo-focus'); t.addEventListener('photoerror', () => r(t.crop === null && getComputedStyle(t.querySelector('img')).visibility === 'hidden')); t.setAttribute('src', '/none.svg'); setTimeout(() => r(false), 2000); })));
+  ok('a missing photo fires photoerror and hides the old one', await p.evaluate(() => new Promise((r) => { const t = document.querySelector('goh-photo-focus'); t.addEventListener('photoerror', () => r(t.crop === null && t.querySelectorAll('img').length === 1 && t.querySelector('img').getAttribute('src') === '/none.svg')); t.setAttribute('alt', 'None'); t.setAttribute('src', '/none.svg'); setTimeout(() => r(false), 2000); })));
+  ok('a photo that fails keeps its alt text', (await p.getByRole('img', { name: 'None' }).count()) === 1);
   ok('hidden hides it', await p.evaluate(() => { const t = document.querySelector('goh-photo-focus'); t.hidden = true; return getComputedStyle(t).display === 'none'; }));
+  await p.context().close();
+
+  // From the review
+  p = await blank('<form><fieldset><goh-photo-focus src="/wide.svg" zoom="6" max-zoom="8"></goh-photo-focus></fieldset></form>', 'goh-photo-focus{width:200px} img{zoom:2;offset-path:path("M0 0L99 99")} div{display:contents}');
+  await p.waitForFunction(() => document.querySelector('goh-photo-focus').crop); await p.waitForTimeout(100);
+  ok('zoom above 4 survives whatever order the attributes come in', (await value(p)).zoom === 6, JSON.stringify(await value(p)));
+  ok('img zoom, offset-path and frame display rules do no harm', await right(p, 1200, 800));
+  ok('form reset leaves the sliders right', await p.evaluate(() => { const t = document.querySelector('goh-photo-focus'); t.value = { x: 0.2, zoom: 2 }; document.querySelector('form').reset(); return [...t.querySelectorAll('input')].map((i) => i.value).join() === '20,50,200'; }));
+  const dragBy = async (dx, button = 'left') => { const r = await rect(p); await p.mouse.move(r.fx + 40, r.fy + 40); await p.mouse.down({ button }); await p.mouse.move(r.fx + 40 + dx, r.fy + 40, { steps: 3 }); await p.mouse.up({ button }); return (await rect(p)).l - r.l; };
+  ok('only the main button drags', (await dragBy(30, 'right')) === 0);
+  ok('a drag carries on outside the frame', near(await (async () => { await set(p, { x: 0.8, y: 0.5, zoom: 4 }); return dragBy(220); })(), 220, 1));
+  await p.evaluate(() => { document.querySelector('fieldset').disabled = true; });
+  ok('a disabled fieldset stops dragging', (await dragBy(30)) === 0);
+  ok('a disabled photo lets a touch scroll', await p.evaluate(() => { document.querySelector('fieldset').disabled = false; const t = document.querySelector('goh-photo-focus'), f = t.querySelector('.goh-photo-focus-frame'), on = getComputedStyle(f).touchAction; t.setAttribute('disabled', ''); const off = getComputedStyle(f).touchAction; t.removeAttribute('disabled'); return on === 'none' && off !== 'none' && getComputedStyle(f).touchAction === 'none'; }));
+  a = await rect(p); await p.mouse.move(a.fx + 40, a.fy + 40); await p.mouse.down(); await p.mouse.move(a.fx + 50, a.fy + 40); await p.evaluate(() => document.querySelector('goh-photo-focus').setAttribute('src', '/tall.svg')); await p.mouse.move(a.fx + 90, a.fy + 40); await p.waitForFunction(() => document.querySelector('goh-photo-focus').crop);
+  const still = JSON.stringify(await value(p)); await p.mouse.move(a.fx + 92, a.fy + 40); await p.mouse.up();
+  ok('a new photo ends the drag', JSON.stringify(await value(p)) === still);
+  ok('crop is null the moment the photo changes', await p.evaluate(() => { const t = document.querySelector('goh-photo-focus'); t.setAttribute('src', '/wide.svg'); return t.crop === null; }));
+  ok('an abandoned photo never shows', await p.evaluate(async () => {
+    const t = document.querySelector('goh-photo-focus'); let bad = 0;
+    for (let i = 0; i < 30; i++) { t.setAttribute('src', '/wide.svg'); if (i % 3 === 1) await null; if (i % 3 === 2) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); t.setAttribute('src', '/none.svg'); await new Promise((r) => setTimeout(r, 30)); if (t.crop) bad++; }
+    return bad === 0;
+  }));
+  ok('it can move into an iframe', await p.evaluate(async () => { const f = document.createElement('iframe'); document.body.append(f); const t = document.createElement('goh-photo-focus'); t.setAttribute('src', '/wide.svg'); document.body.append(t); f.contentDocument.body.append(t); await new Promise((r) => setTimeout(r, 300)); return !!t.crop && f.contentWindow.getComputedStyle(t.querySelector('label')).display === 'flex'; }));
+  ok('no page errors', !p.bad.filter((m) => !/none\.svg|404|Failed to load/.test(m)).length, p.bad.join(' | '));
   await p.context().close();
 
   p = await open('/blank');
@@ -157,6 +182,7 @@ for (const name of process.argv[2] ? [process.argv[2]] : ['chromium', 'webkit', 
     await p.context().close();
   }
   p = await open('/'); ok('home lists the part and links to GitHub', (await p.locator('.parts a[href="/photo-focus/"]').count()) === 1 && (await p.locator('a[href="https://github.com/TheCatchyName/goh-parts"]').count()) > 0);
+  ok('the icons are there', await p.evaluate(async () => (await Promise.all([...document.querySelectorAll('link[rel*=icon]')].map((l) => new Promise((r) => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = l.href; })))).join() === 'true,true,true'));
   for (const w of [360, 768, 1280]) { await p.setViewportSize({ width: w, height: 800 }); ok(`home fits ${w}px`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
   fs.mkdirSync(path.resolve(OUT, '../../dist'), { recursive: true });
   if (name === 'chromium') { await p.screenshot({ path: path.resolve(OUT, '../../dist/home.png'), scale: 'css' }); await p.setViewportSize({ width: 412, height: 1100 }); await p.goto(`${base}/photo-focus/`); await p.waitForTimeout(400); await p.screenshot({ path: path.resolve(OUT, '../../dist/part.png'), scale: 'css' }); }

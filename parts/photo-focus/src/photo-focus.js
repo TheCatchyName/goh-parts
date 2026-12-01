@@ -11,14 +11,17 @@ const points = (map) => {
 // Inline and !important: the photo's geometry must survive any site's img rules. Looks stay in the sheet below.
 const pin = (el, styles) => { for (const k in styles) el.style.setProperty(k, styles[k], 'important'); };
 const PIN_IMAGE = { position: 'absolute', display: 'block', right: 'auto', bottom: 'auto', 'max-width': 'none', 'max-height': 'none', 'min-width': '0', 'min-height': '0',
-  margin: '0', padding: '0', border: '0', 'box-sizing': 'border-box', 'object-fit': 'fill', transform: 'none', translate: 'none', scale: 'none', rotate: 'none', transition: 'none', 'user-select': 'none', '-webkit-user-select': 'none' };
-const PIN_FRAME = { position: 'relative', overflow: 'hidden', 'touch-action': 'none', 'user-select': 'none', '-webkit-user-select': 'none' };
+  margin: '0', padding: '0', border: '0', 'box-sizing': 'border-box', 'object-fit': 'fill', transform: 'none', translate: 'none', scale: 'none', rotate: 'none', transition: 'none', zoom: '1', 'offset-path': 'none', 'user-select': 'none', '-webkit-user-select': 'none' };
+const PIN_FRAME = { display: 'block', position: 'relative', overflow: 'hidden', 'user-select': 'none', '-webkit-user-select': 'none' };
 
 const TAG = 'goh-photo-focus';
-let sheet;
+const sheets = new WeakMap(); // one per document: a sheet can't be shared with an iframe
 function addSheet(root) {
-  if (!sheet) {
-    sheet = new CSSStyleSheet();
+  const doc = root.ownerDocument ?? root;
+  let sheet = sheets.get(doc);
+  if (!sheet && doc.defaultView) {
+    sheet = new doc.defaultView.CSSStyleSheet();
+    sheets.set(doc, sheet);
     // A layer, so any unlayered site rule wins.
     sheet.replaceSync(`@layer goh-parts{:where(${TAG}){display:block}:where(${TAG}[hidden]){display:none}
 :where(.goh-photo-focus-frame){aspect-ratio:var(--goh-photo-focus-aspect,1);cursor:move}
@@ -27,7 +30,7 @@ function addSheet(root) {
 :where(.goh-photo-focus-text){flex:0 0 7em}:where(.goh-photo-focus-slider){flex:1 1 8em;min-width:0}:where(.goh-photo-focus-output){flex:0 0 3em}
 :where(.goh-photo-focus-slider:focus-visible){outline:2px solid;outline-offset:2px}}`);
   }
-  if (root.adoptedStyleSheets && !root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  if (sheet && root.adoptedStyleSheets && !root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
 }
 
 /** Pick a photo's focus and zoom. Fires "photofocus" when someone changes it, "photoerror" if the photo can't load. */
@@ -35,6 +38,7 @@ export class GohPhotoFocus extends HTMLElement {
   static observedAttributes = ['src', 'alt', 'x', 'y', 'zoom', 'max-zoom', 'disabled', ...AXES.map(([k]) => `label-${k}`), ...CLASSES.map((c) => `${c}-class`)];
   #state = { x: 0.5, y: 0.5, zoom: 1 };
   #max = 4;
+  #zoom = 1; // as asked for, before max-zoom: the two attributes can come in either order
   #el = null;
   #pointers = new Map();
   #resize = null;
@@ -58,17 +62,14 @@ export class GohPhotoFocus extends HTMLElement {
   attributeChangedCallback(name, old, v) {
     if (old === v && name !== 'src') return;
     if (name === 'zoom' || name === 'x' || name === 'y') this.#set({ [name]: number(v, name === 'zoom' ? 1 : 0.5) });
-    else if (name === 'max-zoom') { this.#max = Math.max(1, number(v, 4)); this.#set({}); }
+    else if (name === 'max-zoom') { this.#max = Math.max(1, number(v, 4)); this.#set({ zoom: this.#zoom }); }
     else if (this.#el) this.#attribute(name);
   }
 
   #build() {
     const make = (tag, name) => { const e = document.createElement(tag); e.className = `goh-photo-focus-${name}`; return e; };
-    const frame = make('div', 'frame'), image = make('img', 'image'), labels = [], axes = {};
+    const frame = make('div', 'frame'), labels = [], axes = {};
     pin(frame, PIN_FRAME);
-    pin(image, PIN_IMAGE);
-    image.draggable = false;
-    frame.append(image);
     for (const [key] of AXES) {
       const label = make('label', 'label'), text = make('span', 'text'), slider = make('input', 'slider'), output = make('span', 'output');
       slider.type = 'range';
@@ -81,26 +82,44 @@ export class GohPhotoFocus extends HTMLElement {
       labels.push(label);
       axes[key] = { text, slider, output };
     }
-    this.#el = { frame, image, labels, axes, ready: false };
-    image.addEventListener('load', () => { this.#el.ready = true; this.#draw(); });
-    image.addEventListener('error', () => { this.#el.ready = false; this.#emit('photoerror'); });
+    this.#el = { frame, image: null, labels, axes, ready: false };
+    this.#load();
     this.#gestures(frame);
-    for (const name of this.constructor.observedAttributes) this.#attribute(name);
+    for (const name of this.constructor.observedAttributes) if (name !== 'src') this.#attribute(name);
   }
 
   #attribute(name) {
-    const { frame, image, labels, axes } = this.#el, v = this.getAttribute(name), each = Object.values(axes);
+    const { frame, labels, axes } = this.#el, v = this.getAttribute(name), each = Object.values(axes);
     if (name === 'src') {
-      this.#el.ready = false;
-      image.style.setProperty('visibility', 'hidden', 'important'); // never the old photo in the new one's place
-      if (v) image.src = v; else image.removeAttribute('src');
-    } else if (name === 'alt') image.alt = v ?? '';
-    else if (name === 'disabled') { this.#pointers.clear(); for (const a of each) a.slider.disabled = v !== null; }
+      this.#load();
+    } else if (name === 'alt') this.#el.image.alt = v ?? '';
+    else if (name === 'disabled') { this.#pointers.clear(); for (const a of each) a.slider.disabled = v !== null; this.#touch(); }
     else if (name.endsWith('-class')) {
-      const part = name.slice(0, -6), all = { frame: [frame], image: [image], label: labels }[part] ?? each.map((a) => a[part]);
+      const part = name.slice(0, -6), all = { frame: [frame], image: [this.#el.image], label: labels }[part] ?? each.map((a) => a[part]);
       for (const e of all) e.className = `goh-photo-focus-${part} ${v ?? ''}`.trim();
     } else if (name.startsWith('label-')) { const key = name.slice(6); axes[key].text.textContent = v ?? AXES.find(([k]) => k === key)[1]; }
   }
+
+  // A new img for every photo, so a late load of the last one can never count as this one's.
+  #load() {
+    const el = this.#el, image = document.createElement('img'), src = this.getAttribute('src'), current = () => el.image === image;
+    this.#pointers.clear();
+    el.image = image;
+    el.ready = false;
+    pin(image, { ...PIN_IMAGE, left: '0', top: '0', width: '100%', height: '100%' });
+    image.draggable = false;
+    image.alt = this.getAttribute('alt') ?? '';
+    image.className = `goh-photo-focus-image ${this.getAttribute('image-class') ?? ''}`.trim();
+    el.frame.replaceChildren(image);
+    this.#touch();
+    if (!src) return;
+    image.style.opacity = '0'; // not stretched while it loads, and its alt text still reads
+    image.addEventListener('load', () => { if (current()) { el.ready = true; image.style.opacity = ''; this.#touch(); this.#draw(); } });
+    image.addEventListener('error', () => { if (current()) { image.style.opacity = ''; this.#emit('photoerror'); } });
+    image.src = src;
+  }
+  // Only a photo that can be dragged may hold a touch; any other lets the page scroll.
+  #touch() { pin(this.#el.frame, { 'touch-action': this.#el.ready && !this.hasAttribute('disabled') ? 'none' : 'auto' }); }
 
   #size() {
     const { frame, image } = this.#el;
@@ -108,6 +127,7 @@ export class GohPhotoFocus extends HTMLElement {
   }
   #set(next, byUser = false) {
     const was = this.#state;
+    if (Number.isFinite(next?.zoom)) this.#zoom = next.zoom;
     this.#state = m.merge(was, next, this.#max);
     this.#sync();
     if (byUser && ['x', 'y', 'zoom'].some((k) => was[k] !== this.#state[k])) this.#emit('photofocus', this.value);
@@ -119,6 +139,7 @@ export class GohPhotoFocus extends HTMLElement {
     for (const [key, { slider, output }] of Object.entries(this.#el.axes)) {
       slider.min = key === 'zoom' ? 100 : 0;
       slider.max = key === 'zoom' ? this.#max * 100 : 100;
+      slider.defaultValue = this.#state[key] * 100; // so a form reset doesn't move it
       slider.value = this.#state[key] * 100;
       output.textContent = `${Math.round(this.#state[key] * 100)}%`;
       slider.setAttribute('aria-valuetext', output.textContent);
@@ -128,7 +149,7 @@ export class GohPhotoFocus extends HTMLElement {
   #draw() {
     if (!this.#el?.ready) return;
     const b = m.box(this.#state, this.#size());
-    if (b) pin(this.#el.image, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px`, visibility: 'inherit' });
+    if (b) pin(this.#el.image, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
   }
 
   // Screen pixels to frame pixels, allowing for borders and for a site that scales the page.
@@ -136,7 +157,7 @@ export class GohPhotoFocus extends HTMLElement {
     const f = this.#el.frame, r = f.getBoundingClientRect(), kx = f.offsetWidth / r.width || 1, ky = f.offsetHeight / r.height || 1;
     return [(clientX - r.left) * kx - f.clientLeft, (clientY - r.top) * ky - f.clientTop];
   }
-  get #usable() { return this.#el.ready && !this.hasAttribute('disabled') && m.box(this.#state, this.#size()); }
+  get #usable() { return this.#el.ready && !this.#el.axes.zoom.slider.matches(':disabled') && m.box(this.#state, this.#size()); }
 
   #gestures(frame) {
     const at = (e) => this.#point(e.clientX, e.clientY);
@@ -147,7 +168,7 @@ export class GohPhotoFocus extends HTMLElement {
     });
     frame.addEventListener('pointermove', (e) => {
       if (!this.#pointers.has(e.pointerId) || !this.#usable) return;
-      if (!e.buttons) return void this.#pointers.delete(e.pointerId); // the release happened where we couldn't see it
+      if (!(e.buttons & 1)) return void this.#pointers.delete(e.pointerId); // the release happened where we couldn't see it
       const was = points(this.#pointers);
       this.#pointers.set(e.pointerId, at(e));
       const now = points(this.#pointers), size = this.#size();

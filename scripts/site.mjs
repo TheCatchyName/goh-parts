@@ -21,7 +21,8 @@ function render(file) {
 const page = (title, summary, url, body, scripts = '') => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(summary)}"><link rel="canonical" href="${SITE}${url}">
-<meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(summary)}"><meta property="og:url" content="${SITE}${url}">
+<meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(summary)}"><meta property="og:url" content="${SITE}${url}"><meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/site.css">${scripts}</head>
 <body><header><nav aria-label="Main"><a href="/">goh-parts</a> <a href="${GITHUB}">GitHub</a></nav></header><main>
 ${body}
@@ -32,6 +33,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(SRC, OUT, { recursive: true });
 const list = all.map((p) => `<li><a href="/${p.name}/">${esc(p.title)}</a> <small>${p.version}</small><br>${esc(p.summary)}</li>`).join('\n');
 fs.writeFileSync(path.join(OUT, 'index.html'), page('goh-parts', 'Small, self-contained web components.', '/', `${render('README.md')}<h2>Parts</h2><ul class="parts">${list}</ul>`));
+fs.writeFileSync(path.join(OUT, '404.html'), page('Not found · goh-parts', 'That page is not here.', '/404', '<h1>Not found</h1><p>That page is not here. <a href="/">See all the parts</a>.</p>'));
 for (const p of all) {
   const dir = path.join(OUT, p.name), demo = fs.readFileSync(path.join(ROOT, 'site/demos', `${p.name}.html`), 'utf8');
   fs.mkdirSync(dir, { recursive: true });

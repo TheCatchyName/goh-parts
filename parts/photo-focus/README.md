@@ -10,7 +10,7 @@ sliders, and the tag reports three numbers. It never changes or uploads the phot
 
 ```js
 const tag = document.querySelector('goh-photo-focus');
-tag.addEventListener('photofocus', (e) => save(e.detail)); // { x, y, zoom }
+tag.addEventListener('photofocus', (e) => { latest = e.detail; }); // { x, y, zoom }, on every move: save it later, not here
 ```
 
 ## Show the result
@@ -42,7 +42,7 @@ No script needed. The numbers are CSS:
 
 | Event | When |
 |---|---|
-| `photofocus` | Someone changed it. `detail` is the value. Setting it from code fires nothing. |
+| `photofocus` | Someone changed it: it fires all through a drag. `detail` is the value. Setting it from code fires nothing. |
 | `photoerror` | The photo could not load. |
 
 The exact meaning of the saved numbers is in [schema.json](schema.json).
@@ -55,16 +55,17 @@ class: `goh-photo-focus-frame`, `-image`, `-label`, `-text`, `-slider` and `-out
 - **Frame shape:** `--goh-photo-focus-aspect: 16 / 9`, or an `aspect-ratio` rule on the frame.
 - **Our own rules** are few and sit in a CSS layer called `goh-parts`, so any ordinary rule of yours wins. If your own
   CSS is in layers (Tailwind 4 is), put this first in it: `@layer goh-parts, theme, base, components, utilities;`
-- **The photo's size and position** are fixed inline, so no theme can break them. Colours, borders on the frame, corners
+- **The photo's size and position** are fixed inline, so a theme's usual `img` rules don't break them. Colours, borders on the frame, corners
   and filters are yours. Leave padding off the photo.
 
 ## Good to know
 
 - **Keyboard:** Tab to a slider, then the arrow keys. Every slider has a name and says its value.
+- **The tag fills itself:** leave it empty in your HTML. Anything put inside it later is not cleaned up.
 - **Scrolling:** on a touch screen, dragging on the photo moves the photo, not the page. With a mouse, the wheel scrolls
   the page; Ctrl or Cmd with the wheel zooms.
 - **Strict CSP:** works with no `unsafe-inline`.
 - **React and other server rendering:** load the script after hydration, for example from an effect. The tag fills
   itself with HTML, and doing that earlier causes a mismatch warning.
-- **Browsers:** Chrome and Edge 93, Firefox 101, Safari 16.4 or newer.
+- **Browsers:** Chrome and Edge 104, Firefox 101, Safari 16.4 or newer (from browser support tables, not tested that far back).
 - **Not handled yet:** right-to-left layouts.

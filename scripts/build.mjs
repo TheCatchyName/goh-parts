@@ -1,11 +1,11 @@
-// node scripts/build.mjs [--release]
-// Builds each part to one self-contained file in dist/. --release also copies it to the part's releases/, once per version.
+// node scripts/build.mjs [--release <part>]
+// Builds each part to one self-contained file in dist/. --release also copies that part to its releases/, once per version.
 import { build } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 export const parts = () => fs.readdirSync(path.join(ROOT, 'parts')).map((name) => {
@@ -14,15 +14,18 @@ export const parts = () => fs.readdirSync(path.join(ROOT, 'parts')).map((name) =
 });
 export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 
-/** Copies a build into releases/. A released file is never replaced by different bytes. */
+/** Run as a script, even through a link: the two paths can differ only by links. */
+export const isMain = (url) => !!process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(url));
+
+/** Copies a build into releases/ and records its checksum. A version's bytes never change, even if the file is deleted. */
 export function release(part, data, dir = path.join(part.dir, 'releases')) {
   const file = path.join(dir, `${part.name}-${part.version}.js`);
-  if (fs.existsSync(file)) {
-    if (sha256(fs.readFileSync(file)) !== sha256(data)) throw new Error(`${part.name} ${part.version} is already released. Raise the version.`);
-    return file;
-  }
+  const list = path.join(dir, 'checksums.json'), sums = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, 'utf8')) : {}, sum = sha256(data);
+  const known = sums[part.version] ?? (fs.existsSync(file) ? sha256(fs.readFileSync(file)) : sum);
+  if (known !== sum) throw new Error(`${part.name} ${part.version} is already released. Raise the version.`);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(file, data, { flag: 'wx' });
+  if (!fs.existsSync(file)) fs.writeFileSync(file, data, { flag: 'wx' });
+  fs.writeFileSync(list, `${JSON.stringify({ ...sums, [part.version]: sum }, null, 2)}\n`);
   return file;
 }
 
@@ -35,12 +38,14 @@ export async function buildPart(part) {
   return Buffer.from(out.outputFiles[0].contents);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
+  const at = process.argv.indexOf('--release'), wanted = at < 0 ? null : process.argv[at + 1];
+  if (at >= 0 && !parts().some((p) => p.name === wanted)) { console.error('use: build.mjs --release <part>'); process.exit(1); }
   fs.mkdirSync(path.join(ROOT, 'dist'), { recursive: true });
   for (const part of parts()) {
     const data = await buildPart(part);
     fs.writeFileSync(path.join(ROOT, 'dist', `${part.name}.js`), data);
     console.log(part.name, part.version, data.length, 'bytes,', zlib.gzipSync(data, { level: 9 }).length, 'gzip');
-    if (process.argv.includes('--release')) console.log('released', path.relative(ROOT, release(part, data)));
+    if (part.name === wanted) console.log('released', path.relative(ROOT, release(part, data)));
   }
 }

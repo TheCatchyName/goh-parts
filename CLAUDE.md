@@ -18,7 +18,7 @@ Small, self-contained web components shared across sites. Each part is one custo
 
 ## Validators
 
-Run `npm test` before every commit (the hook runs it) and `npm run check` before a release, a deploy or ending a session
+Run `npm test` before every commit (the owner's local hook runs it too) and `npm run check` before a release, a deploy or ending a session
 that changed a part or the site. Fix what they find. A new test must be seen failing first.
 
 ## Deploy
