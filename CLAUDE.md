@@ -15,4 +15,4 @@ Small, self-contained web components shared across sites. Each part is one custo
 
 ## Deploy
 
-Doesn't deploy.
+Nothing is deployed yet. parts.gohs.cc is decided as the test site and home page; its rules are still open.

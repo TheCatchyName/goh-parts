@@ -1,7 +1,8 @@
 # Current work
 
-**Focus:** the plan for the first part. Nothing is built until the owner approves it.
+**Focus:** follow-up decisions after the first plan (styling, licence name, the site, the GitHub repo).
+Nothing is built until the owner says go.
 
 **Recently done:** repo, commit hooks and this memory bank set up (2026-12-01).
 
-**Next:** record the approved plan in `decisions.md`, then build the first part.
+**Next:** get those answers and the go, then build the first part.
