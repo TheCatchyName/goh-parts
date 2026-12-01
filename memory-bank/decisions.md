@@ -2,7 +2,11 @@
 
 ## Gotchas
 
-- None yet.
+- Firefox from `playwright-core install` can fail with `spawn UNKNOWN` (side-by-side error) when it was installed from inside a
+  packaged Windows app. Copy its folder elsewhere and set `FIREFOX_PATH` to the copy's `firefox.exe`.
+- Under the strict CSP, Playwright's `waitForFunction` needs a function, not a string.
+- A layer beats an earlier layer whatever the specificity, and an adopted sheet's layer comes last. So the photo's geometry
+  is inline and `!important`, and a site with layers must name `goh-parts` first.
 
 ## Decisions
 
@@ -30,5 +34,10 @@ Append-only: add new dated entries directly above the marker.
   - **parts.gohs.cc:** plain look, home page plus one page per part, built from this repo under `site/`, public from the
     start. Prototype rule: deploys without asking, live, no staging, no data. Part and site are built together.
   - **GitHub:** public now. Creating the repo and the first push wait for the read-back.
+
+- 2026-12-01: A part's HTML goes **in the page** (light DOM), so a site's own CSS and classes apply without extra setup.
+  React and Tailwind get documented advice, no special code. The owner gave the go to build. Tests named for real sites
+  stay out of this repo; the public tests use a made-up theme.
+- 2026-12-01: A plain mouse wheel scrolls the page. Ctrl or Cmd with the wheel zooms.
 
 <!-- END-OF-LOG: append new dated entries directly above this line -->

@@ -1,0 +1,9 @@
+{
+  // parts.gohs.cc: static files only. Credentials come from .env; never `wrangler login`.
+  "name": "goh-parts",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./site/dist" },
+  "routes": [{ "pattern": "parts.gohs.cc", "custom_domain": true }],
+  "workers_dev": false,
+  "observability": { "enabled": false }
+}

@@ -2,7 +2,9 @@
 
 A library of small web components that several sites can share. A site takes only the parts it uses.
 
-- **First part (planned):** photo focus and zoom. A visitor drags, pinches or uses sliders; the tag reports x, y and
-  zoom. The site saves them.
-- **Entry points:** none yet. The layout, schema, tests, release format and licence are waiting on the plan.
+- **Parts:** `parts/<name>/` holds `src/`, `tests/`, `part.json` (version), `schema.json`, README, changelog, and `releases/`
+  once there is one. First part: photo focus and zoom.
+- **Scripts:** `build.mjs` (one file per part; `--release` freezes it), `sync.mjs` (a site's pinned copy), `site.mjs` (the
+  demo site), `check.mjs` (browser tests).
+- **Site:** `site/` becomes parts.gohs.cc, built from the READMEs and parts. Static files only.
 - **Out of scope:** saving, uploading, site branding, framework wrappers.

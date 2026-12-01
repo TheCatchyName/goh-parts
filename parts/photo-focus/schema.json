@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "goh-photo-focus value",
+  "description": "What a site saves. Changing what a number means is a major version.",
+  "type": "object",
+  "properties": {
+    "x": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5, "description": "CSS object-position, 0 is the left edge and 1 the right." },
+    "y": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5, "description": "CSS object-position, 0 is the top edge and 1 the bottom." },
+    "zoom": { "type": "number", "minimum": 1, "default": 1, "description": "1 just fills the frame (object-fit: cover)." }
+  },
+  "required": ["x", "y", "zoom"],
+  "additionalProperties": false
+}

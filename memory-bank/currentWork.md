@@ -1,8 +1,8 @@
 # Current work
 
-**Focus:** follow-up decisions after the first plan (styling, licence name, the site, the GitHub repo).
-Nothing is built until the owner says go.
+**Focus:** the first part and the site are built locally, as unreleased 0.1.0.
 
-**Recently done:** repo, commit hooks and this memory bank set up (2026-12-01).
+**Recently done:** `<goh-photo-focus>`, unit and browser tests in Chrome, WebKit and Firefox, build, sync and site scripts.
 
-**Next:** get those answers and the go, then build the first part.
+**Next:** the owner's yes to make the repo public, the favicon and share image, the hosting token, then the first deploy
+and release.

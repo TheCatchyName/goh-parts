@@ -1,0 +1,17 @@
+{
+  "name": "goh-parts",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test --test-reporter=dot",
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/check.mjs",
+    "site": "node scripts/site.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "marked": "18.4.0",
+    "playwright-core": "1.65.1"
+  }
+}
