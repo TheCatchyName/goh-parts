@@ -4,5 +4,5 @@
 
 **Recently done:** `<goh-photo-focus>`, unit and browser tests in Chrome, WebKit and Firefox, build, sync and site scripts.
 
-**Next:** the owner sees the new wrench, then the first deploy and release. The site's GitHub links work for
+**Next:** cut 0.1.0 for the first site's testing (approved), fix what that finds, second review, then 1.0.0.
 visitors only once the repo is public.
