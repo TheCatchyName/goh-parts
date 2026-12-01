@@ -24,4 +24,11 @@ Append-only: add new dated entries directly above the marker.
     README and links to its GitHub page. Supersedes "Doesn't deploy"; nothing is deployed yet.
   - **Styling (a want, mechanism open):** style-agnostic, inherits easily, and sites can pass in their own rules and classes.
 
+- 2026-12-01: Follow-up answers from the owner. Build go given, then held for a final read-back.
+  - **Look:** parts ship bare: only what makes them work. Class names can be passed in as settings if a part's HTML is
+    in the page. Where that HTML lives is still open.
+  - **parts.gohs.cc:** plain look, home page plus one page per part, built from this repo under `site/`, public from the
+    start. Prototype rule: deploys without asking, live, no staging, no data. Part and site are built together.
+  - **GitHub:** public now. Creating the repo and the first push wait for the read-back.
+
 <!-- END-OF-LOG: append new dated entries directly above this line -->
