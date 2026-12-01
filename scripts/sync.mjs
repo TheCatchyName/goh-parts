@@ -1,5 +1,5 @@
 // Run from the site:
-//   node <goh-parts>/scripts/sync.mjs photo-focus@0.1.0 path/in/site   copy that release and pin it
+//   node <goh-parts>/scripts/sync.mjs photo-focus@1.0.0 path/in/site   copy that release and pin it
 //   node <goh-parts>/scripts/sync.mjs --check                          fail if a pinned copy was changed or is missing
 // The pin is goh-parts.lock.json in the folder you run it from: commit it with the copied file.
 import fs from 'node:fs';

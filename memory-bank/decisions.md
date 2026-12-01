@@ -41,6 +41,7 @@ Append-only: add new dated entries directly above the marker.
 - 2026-12-01: A plain mouse wheel scrolls the page. Ctrl or Cmd with the wheel zooms.
 
 - 2026-12-01: The repo starts **private**, kept ready to go public at any time. Supersedes "public now".
+- 2026-12-01: The repo goes **public** with photo-focus 1.0.0, after a scan of the whole history.
 - 2026-12-01: From the fresh-eyes review: each photo gets a new `img`, so a late load can't show the wrong one; released
   files are checked against `releases/checksums.json`; `--release` takes one part by name.
 

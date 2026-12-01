@@ -72,7 +72,8 @@ class: `goh-photo-focus-frame`, `-image`, `-label`, `-text`, `-slider` and `-out
 
 ## Good to know
 
-- **Tested:** Chrome, Firefox and WebKit (Safari's engine), all on a PC, and version 0.1.0 in one real form on a Pixel 9.
+- **Tested:** Chrome, Firefox and WebKit (Safari's engine), all on a PC, and by hand on a Pixel 9: scrolling past the sliders,
+  dragging and pinching on the demo page (1.0.0-rc.1, same code), and one real form (0.1.0).
   Not tested: a real iPhone, iPad or Mac, and screen readers.
 - **Several on one page** have sliders with the same names: give each tag `role="group"` and an `aria-label`.
 - **Tall frames:** give the tag a `max-width`, so there is always page left to scroll by on a phone held sideways.

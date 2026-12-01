@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (not released yet)
+## 1.0.0 (2026-12-01)
 
 - A scroll that starts on a slider no longer changes the photo.
 - The sliders are off while a photo loads or if it can't load.
