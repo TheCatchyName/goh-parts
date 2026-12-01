@@ -1,5 +1,7 @@
 # goh-parts
 
+![goh-parts: small, self-contained web components. One tag, one file.](site/src/banner.png)
+
 Small, self-contained web components. Each part is one custom HTML tag in one JavaScript file, with no framework and
 nothing else to install. Parts use your site's own fonts and CSS, and leave saving to your site.
 

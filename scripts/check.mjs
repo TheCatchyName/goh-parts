@@ -182,6 +182,7 @@ for (const name of process.argv[2] ? [process.argv[2]] : ['chromium', 'webkit', 
     await p.context().close();
   }
   p = await open('/'); ok('home lists the part and links to GitHub', (await p.locator('.parts a[href="/photo-focus/"]').count()) === 1 && (await p.locator('a[href="https://github.com/TheCatchyName/goh-parts"]').count()) > 0);
+  ok('the banner shows and the share image is 1200x630', await p.evaluate(async () => { const b = document.querySelector('main img'); await b.decode(); const og = document.querySelector('meta[property="og:image"]').content, i = new Image(); i.src = new URL(og).pathname; await i.decode(); return b.naturalWidth === 1200 && i.naturalWidth === 1200 && i.naturalHeight === 630 && og.startsWith('https://parts.gohs.cc/'); }));
   ok('the icons are there', await p.evaluate(async () => (await Promise.all([...document.querySelectorAll('link[rel*=icon]')].map((l) => new Promise((r) => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = l.href; })))).join() === 'true,true,true'));
   for (const w of [360, 768, 1280]) { await p.setViewportSize({ width: w, height: 800 }); ok(`home fits ${w}px`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
   fs.mkdirSync(path.resolve(OUT, '../../dist'), { recursive: true });

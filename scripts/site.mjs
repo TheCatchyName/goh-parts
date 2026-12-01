@@ -16,12 +16,15 @@ function render(file) {
     const target = path.posix.join(dir, href), page = /^parts\/([a-z0-9-]+)\/README\.md$/.exec(target);
     if (!fs.existsSync(path.join(ROOT, target))) throw new Error(`${file} links to ${href}, which is not there`);
     return `href="${page ? `/${page[1]}/` : `${GITHUB}/blob/main/${target}`}"`;
+  }).replace(/src="site\/src\/([^"]+)"/g, (_, name) => {
+    if (!fs.existsSync(path.join(SRC, name))) throw new Error(`${file} shows ${name}, which is not there`);
+    return `src="/${name}"`;
   }).replace(/<table>/g, '<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>').replace(/<\/table>/g, '</table></div>');
 }
 const page = (title, summary, url, body, scripts = '') => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(summary)}"><link rel="canonical" href="${SITE}${url}">
-<meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(summary)}"><meta property="og:url" content="${SITE}${url}"><meta name="twitter:card" content="summary">
+<meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(summary)}"><meta property="og:url" content="${SITE}${url}"><meta property="og:image" content="${SITE}/banner.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="goh-parts"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/site.css">${scripts}</head>
 <body><header><nav aria-label="Main"><a href="/">goh-parts</a> <a href="${GITHUB}">GitHub</a></nav></header><main>

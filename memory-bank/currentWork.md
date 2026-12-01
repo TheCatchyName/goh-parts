@@ -4,5 +4,5 @@
 
 **Recently done:** `<goh-photo-focus>`, unit and browser tests in Chrome, WebKit and Firefox, build, sync and site scripts.
 
-**Next:** the share image and the hosting token, then the first deploy and release. The site's GitHub links work for
+**Next:** the owner sees the new wrench, then the first deploy and release. The site's GitHub links work for
 visitors only once the repo is public.
