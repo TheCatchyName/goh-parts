@@ -12,7 +12,7 @@ const temp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'goh-parts
 test('each build is one file with its licence and no imports', async () => {
   for (const part of parts()) {
     const js = (await buildPart(part)).toString();
-    assert.match(js, /^\/\*! goh-parts [a-z-]+ \d+\.\d+\.\d+\nMIT License/);
+    assert.match(js, /^\/\*! goh-parts [a-z-]+ \d+\.\d+\.\d+(-rc\.\d+)?\nMIT License/);
     assert.doesNotMatch(js.replace(/\/\*[\s\S]*?\*\//g, ''), /\bimport\b/);
   }
 });
@@ -38,6 +38,8 @@ test('sync pins a copy, check notices a change, and nothing edited is overwritte
   assert.match(check(site)[0], /missing/);
   sync('p@1.1.0', 'js', site, lib);
   assert.deepEqual(check(site), []);
+  fs.writeFileSync(path.join(site, 'goh-parts.lock.json'), '{}');
+  assert.equal(check(site).length, 1, 'an empty lock is not a pass');
   const tampered = path.join(dir, 'p-1.0.0.js');
   fs.writeFileSync(tampered, 'oops');
   assert.throws(() => sync('p@1.0.0', 'js', site, lib), /does not match its release/);

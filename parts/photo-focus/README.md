@@ -27,23 +27,35 @@ No script needed. The numbers are CSS:
 
 | Attribute | Default | What it does |
 |---|---|---|
-| `src`, `alt` | | The photo and its text alternative |
-| `x`, `y` | `0.5` | Focus, 0 to 1 |
-| `zoom` | `1` | 1 just fills the frame |
-| `max-zoom` | `4` | The closest zoom |
+| `src`, `alt` | | The photo and its text alternative. A new `src` keeps the numbers: set `value` with it. |
+| `x`, `y` | `0.5` | Focus to start with, 0 to 1 |
+| `zoom` | `1` | Zoom to start with. 1 just fills the frame. |
+| `max-zoom` | `4` | The closest zoom. A saved zoom above it is shown, and reported, at the limit. |
 | `disabled` | | Shows the photo but stops changes |
 | `label-x`, `label-y`, `label-zoom` | English | Slider labels |
 | `frame-class`, `image-class`, `label-class`, `text-class`, `slider-class`, `output-class` | | Your class names, added to each piece |
 
 | Property | What it gives |
 |---|---|
-| `value` | `{ x, y, zoom }`. Set it too, whole or in part; bad numbers are ignored. |
-| `crop` | The visible part in the photo's own pixels, `{ x, y, width, height }`. Read only, `null` until the photo loads. |
+| `value` | `{ x, y, zoom }`. Set it too, whole or in part; anything that isn't a number (text too) is ignored. |
+| `crop` | The visible part in the photo's own pixels, `{ x, y, width, height }`. Read only, `null` until the photo loads and while the tag is hidden. |
+
+`x`, `y` and `zoom` in the HTML are starting values. Setting one to the text it already has does nothing, so a page that
+sets them again as it redraws can't undo someone's change. To reset or load numbers, set `value`. `src`, `alt` and `disabled` are attributes
+only: use `setAttribute`.
 
 | Event | When |
 |---|---|
-| `photofocus` | Someone changed it: it fires all through a drag. `detail` is the value. Setting it from code fires nothing. |
+| `photofocus` | Someone changed it: it fires all through a drag. `detail` is the value. A touch that turns out to be a scroll fires it again with the old value. Setting it from code fires nothing. |
 | `photoerror` | The photo could not load. |
+
+## Saving it safely
+
+- **Save which photo the numbers belong to,** such as its id or hash, with the numbers. If the photo has changed by the time
+  you save, refuse: otherwise one photo gets another's focus.
+- **The crop is of the photo as shown,** after the rotation a phone stores in it (EXIF). Rotate before you crop on a server.
+  It depends on this frame's shape, and has fractions: round it, and keep it inside the photo.
+- **The sliders are off until the photo is ready,** and stay off if it can't load.
 
 The exact meaning of the saved numbers is in [schema.json](schema.json).
 
@@ -60,6 +72,11 @@ class: `goh-photo-focus-frame`, `-image`, `-label`, `-text`, `-slider` and `-out
 
 ## Good to know
 
+- **Tested:** Chrome, Firefox and WebKit (Safari's engine), all on a PC, and version 0.1.0 in one real form on a Pixel 9.
+  Not tested: a real iPhone, iPad or Mac, and screen readers.
+- **Several on one page** have sliders with the same names: give each tag `role="group"` and an `aria-label`.
+- **Tall frames:** give the tag a `max-width`, so there is always page left to scroll by on a phone held sideways.
+- **Events** bubble but don't leave a shadow root.
 - **Keyboard:** Tab to a slider, then the arrow keys. Every slider has a name and says its value.
 - **The tag fills itself:** leave it empty in your HTML. Anything put inside it later is not cleaned up.
 - **Scrolling:** on a touch screen, dragging on the photo moves the photo, not the page. With a mouse, the wheel scrolls

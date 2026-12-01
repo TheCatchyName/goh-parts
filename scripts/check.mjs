@@ -163,6 +163,55 @@ for (const name of process.argv[2] ? [process.argv[2]] : ['chromium', 'webkit', 
   }, '/photo-focus.js'));
   await p.context().close();
 
+  // From the second review
+  p = await blank('<fieldset><goh-photo-focus src="/wide.svg" max-zoom="2.3"></goh-photo-focus></fieldset>');
+  await p.waitForFunction(() => document.querySelector('goh-photo-focus').crop);
+  ok('a fractional max-zoom can be reached by slider', await p.evaluate(() => { const t = document.querySelector('goh-photo-focus'); return [[2.3, '230'], [1.15, '115'], [1.1, '110'], [2.555, '256']].every(([max, top]) => { t.setAttribute('max-zoom', max); const s = t.querySelectorAll('input')[2]; s.value = 999; s.dispatchEvent(new Event('input')); return s.max === top && t.value.zoom === max; }); }));
+  ok('a zoom held back by max-zoom does not return once someone has changed it', await p.evaluate(() => { const t = document.querySelector('goh-photo-focus'); t.setAttribute('max-zoom', 2); t.value = { zoom: 4 }; const s = t.querySelector('input'); s.value = 10; s.dispatchEvent(new Event('input')); t.setAttribute('max-zoom', 4); return t.value.zoom === 2; }));
+  const swipe = (dx, dy) => p.evaluate(([dx, dy]) => {
+    const t = document.querySelector('goh-photo-focus'), s = t.querySelector('input'), seen = []; t.value = { x: 0.5 }; t.addEventListener('photofocus', (e) => seen.push(e.detail.x));
+    const fire = (type, clientX, clientY, o) => s.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'touch', clientX, clientY, ...o }));
+    fire('pointerdown', 10, 10); s.value = 80; s.dispatchEvent(new Event('input')); fire('pointermove', 10 + dx, 10 + dy); fire('pointercancel', 0, 0); fire('pointercancel', 0, 0);
+    return [t.value.x, s.value, ...seen].join();
+  }, [dx, dy]);
+  ok('a swipe that became a scroll is put back, and the site is told', (await swipe(2, 20)) === '0.5,50,0.8,0.5', await swipe(2, 20));
+  ok('a sideways slider drag is kept', (await swipe(20, 2)) === '0.8,80,0.8', await swipe(20, 2));
+  const undo = (how) => p.evaluate((how) => {
+    const t = document.querySelector('goh-photo-focus'), s = t.querySelector('input'); t.setAttribute('max-zoom', 2); t.value = { x: 0.5, zoom: 4 };
+    const fire = (type, pointerId, y = 10) => s.dispatchEvent(new PointerEvent(type, { pointerId, pointerType: 'touch', clientX: 10, clientY: y }));
+    fire('pointerdown', 1); s.value = 80; s.dispatchEvent(new Event('input'));
+    if (how === 'second finger') { fire('pointerdown', 2); fire('pointerup', 2); }
+    if (how === 'site set it') t.value = { x: 0.2 };
+    if (how === 'disabled') t.setAttribute('disabled', '');
+    if (how === 'handler') t.addEventListener('photofocus', () => { t.value = { zoom: 3 }; }, { once: true });
+    fire('pointermove', 1, 40); fire('pointercancel', 1); t.removeAttribute('disabled'); t.setAttribute('max-zoom', 4);
+    return t.value.x + ',' + t.value.zoom;
+  }, how);
+  for (const [how, want] of [['plain', '0.5,4'], ['second finger', '0.5,4'], ['site set it', '0.2,2'], ['disabled', '0.8,2'], ['handler', '0.5,3']]) { const got = await undo(how); ok('undo after a scroll: ' + how, got === want, got); }
+  ok('a gesture that changes nothing keeps a held-back zoom', await p.evaluate(() => { const t = document.querySelector('goh-photo-focus'), f = t.querySelector('.goh-photo-focus-frame'); t.setAttribute('max-zoom', 2); t.value = { x: 0.5, y: 0.5, zoom: 4 }; const r = f.getBoundingClientRect(); f.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, cancelable: true })); t.setAttribute('max-zoom', 4); return t.value.zoom === 4; }));
+  ok('a slider does not take focus back after an error', await p.evaluate(async () => { const t = document.querySelector('goh-photo-focus'), s = t.querySelector('input'); s.focus(); const e = new Promise((r) => t.addEventListener('photoerror', r, { once: true })); t.setAttribute('src', '/none.svg'); await e; document.activeElement.blur(); t.setAttribute('src', '/wide.svg'); while (!t.crop) await new Promise((r) => setTimeout(r, 20)); return document.activeElement !== s; }));
+  const touchAction = () => p.evaluate(() => getComputedStyle(document.querySelector('.goh-photo-focus-frame')).touchAction);
+  ok('a usable photo holds the touch', (await touchAction()) === 'none');
+  await p.evaluate(() => { document.querySelector('fieldset').disabled = true; });
+  ok('a disabled fieldset lets a touch scroll', (await touchAction()) === 'auto', await touchAction());
+  await p.evaluate(() => { document.querySelector('fieldset').disabled = false; });
+  const off = () => p.evaluate(() => [...document.querySelectorAll('goh-photo-focus input')].map((i) => i.disabled).join());
+  await p.evaluate(() => document.querySelector('goh-photo-focus').setAttribute('src', '/none.svg'));
+  ok('sliders are off while a photo loads', (await off()) === 'true,true,true', await off());
+  await p.waitForTimeout(150);
+  ok('sliders stay off for a broken photo', (await off()) === 'true,true,true');
+  ok('a slider that is off says nothing', await p.evaluate(() => { const t = document.querySelector('goh-photo-focus'), v = t.value.x, s = t.querySelector('input'); s.value = 1; s.dispatchEvent(new Event('input')); return t.value.x === v; }));
+  await p.evaluate(() => { const t = document.querySelector('goh-photo-focus'); t.setAttribute('disabled', ''); t.setAttribute('src', '/wide.svg'); });
+  await p.waitForFunction(() => document.querySelector('goh-photo-focus').crop);
+  ok('a load does not undo disabled', (await off()) === 'true,true,true');
+  await p.evaluate(() => document.querySelector('goh-photo-focus').removeAttribute('disabled'));
+  ok('sliders come on once it can be used', (await off()) === 'false,false,false');
+  await p.evaluate(() => document.querySelector('goh-photo-focus').removeAttribute('src'));
+  ok('no photo, no sliders', (await off()) === 'true,true,true');
+  ok('attributes are starting values: the same text again changes nothing, value resets', await p.evaluate(() => { const t = document.querySelector('goh-photo-focus'); t.setAttribute('x', '0.5'); t.value = { x: 0.8 }; t.setAttribute('x', '0.5'); const kept = t.value.x; t.value = { x: 0.5 }; return kept === 0.8 && t.value.x === 0.5; }));
+  ok('a slider keeps the focus through a new photo', await p.evaluate(async () => { const t = document.querySelector('goh-photo-focus'), ready = async () => { while (!t.crop) await new Promise((r) => setTimeout(r, 20)); }; t.setAttribute('src', '/wide.svg'); await ready(); const s = t.querySelector('input'); s.focus(); t.setAttribute('src', '/tall.svg'); await ready(); return document.activeElement === s; }));
+  await p.context().close();
+
   // Touch: real multi-touch is only scriptable in Chrome
   if (name === 'chromium') {
     p = await demo({ hasTouch: true, isMobile: true });
@@ -179,6 +228,18 @@ for (const name of process.argv[2] ? [process.argv[2]] : ['chromium', 'webkit', 
     ok('one finger drags after a cancelled pinch', near((await rect(p)).l - a.l, 30, 1));
     ok('the page did not scroll', (await p.evaluate(() => scrollY)) === y0);
     await pinch(30, 120); await pinch(30, 120); ok('zoom stops at the limit', (await value(p)).zoom === 4);
+    await p.context().close();
+  }
+  if (name === 'chromium') {
+    p = await open('/blank', { hasTouch: true, isMobile: true });
+    await p.evaluate(() => { const top = document.createElement('div'), end = document.createElement('div'); top.style.height = '300px'; end.style.height = '2000px'; const t = document.createElement('goh-photo-focus'); t.setAttribute('src', '/wide.svg'); document.body.append(top, t, end); });
+    await p.evaluate((u) => import(u), '/photo-focus.js'); await p.waitForFunction(() => document.querySelector('goh-photo-focus').crop);
+    const cdp = await p.context().newCDPSession(p), r = await p.evaluate(() => { const b = document.querySelector('goh-photo-focus input').getBoundingClientRect(); return { x: b.left + b.width * 0.85, y: b.top + b.height / 2 }; });
+    const drag = async (dx, dy) => { await p.evaluate(() => { document.querySelector('goh-photo-focus').value = { x: 0.5 }; }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [r] }); for (let i = 1; i <= 15; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: r.x + (dx * i) / 15, y: r.y + (dy * i) / 15 }] }); await p.waitForTimeout(16); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(150); };
+    await drag(-60, 0);
+    ok('touch: a slider drag still works', (await value(p)).x !== 0.5 && (await p.evaluate(() => scrollY)) === 0, JSON.stringify(await value(p)));
+    await drag(0, -200);
+    ok('touch: a scroll starting on a slider scrolls and changes nothing', (await value(p)).x === 0.5 && (await p.evaluate(() => scrollY)) > 50, JSON.stringify(await value(p)) + (await p.evaluate(() => scrollY)));
     await p.context().close();
   }
   p = await open('/'); ok('home lists the part and links to GitHub', (await p.locator('.parts a[href="/photo-focus/"]').count()) === 1 && (await p.locator('a[href="https://github.com/TheCatchyName/goh-parts"]').count()) > 0);

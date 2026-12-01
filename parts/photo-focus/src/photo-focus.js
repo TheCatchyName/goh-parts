@@ -26,6 +26,7 @@ function addSheet(root) {
     sheet.replaceSync(`@layer goh-parts{:where(${TAG}){display:block}:where(${TAG}[hidden]){display:none}
 :where(.goh-photo-focus-frame){aspect-ratio:var(--goh-photo-focus-aspect,1);cursor:move}
 :where(${TAG}[disabled] .goh-photo-focus-frame){cursor:default}
+:where(fieldset:disabled .goh-photo-focus-frame){--goh-photo-focus-touch:auto}
 :where(.goh-photo-focus-label){display:flex;flex-wrap:wrap;align-items:center;gap:.5em;min-height:44px}
 :where(.goh-photo-focus-text){flex:0 0 7em}:where(.goh-photo-focus-slider){flex:1 1 8em;min-width:0}:where(.goh-photo-focus-output){flex:0 0 3em}
 :where(.goh-photo-focus-slider:focus-visible){outline:2px solid;outline-offset:2px}}`);
@@ -42,6 +43,7 @@ export class GohPhotoFocus extends HTMLElement {
   #el = null;
   #pointers = new Map();
   #resize = null;
+  #refocus = null;
 
   get value() { return { ...this.#state }; }
   set value(v) { this.#set(v); }
@@ -75,7 +77,8 @@ export class GohPhotoFocus extends HTMLElement {
       slider.type = 'range';
       slider.step = 1;
       output.setAttribute('aria-hidden', 'true'); // the slider's own value text says it
-      slider.addEventListener('input', () => this.#set({ [key]: slider.value / 100 }, true));
+      this.#undoOnScroll(slider, key);
+      slider.addEventListener('input', () => { if (this.#el.ready) this.#set({ [key]: slider.value / 100 }, true); });
       // The sliders are ours: the site gets "photofocus", not stray form events.
       for (const t of ['input', 'change']) slider.addEventListener(t, (e) => e.stopPropagation());
       label.append(text, slider, output);
@@ -93,7 +96,7 @@ export class GohPhotoFocus extends HTMLElement {
     if (name === 'src') {
       this.#load();
     } else if (name === 'alt') this.#el.image.alt = v ?? '';
-    else if (name === 'disabled') { this.#pointers.clear(); for (const a of each) a.slider.disabled = v !== null; this.#touch(); }
+    else if (name === 'disabled') { this.#pointers.clear(); this.#enable(); }
     else if (name.endsWith('-class')) {
       const part = name.slice(0, -6), all = { frame: [frame], image: [this.#el.image], label: labels }[part] ?? each.map((a) => a[part]);
       for (const e of all) e.className = `goh-photo-focus-${part} ${v ?? ''}`.trim();
@@ -102,7 +105,7 @@ export class GohPhotoFocus extends HTMLElement {
 
   // A new img for every photo, so a late load of the last one can never count as this one's.
   #load() {
-    const el = this.#el, image = document.createElement('img'), src = this.getAttribute('src'), current = () => el.image === image;
+    const el = this.#el, focused = el.labels.find((l) => l.contains(this.getRootNode().activeElement))?.querySelector('input') ?? this.#refocus, image = document.createElement('img'), src = this.getAttribute('src'), current = () => el.image === image;
     this.#pointers.clear();
     el.image = image;
     el.ready = false;
@@ -111,26 +114,53 @@ export class GohPhotoFocus extends HTMLElement {
     image.alt = this.getAttribute('alt') ?? '';
     image.className = `goh-photo-focus-image ${this.getAttribute('image-class') ?? ''}`.trim();
     el.frame.replaceChildren(image);
-    this.#touch();
+    this.#enable();
+    this.#refocus = src ? focused : null; // turning a slider off takes its focus: give it back when the photo is ready
     if (!src) return;
     image.style.opacity = '0'; // not stretched while it loads, and its alt text still reads
-    image.addEventListener('load', () => { if (current()) { el.ready = true; image.style.opacity = ''; this.#touch(); this.#draw(); } });
-    image.addEventListener('error', () => { if (current()) { image.style.opacity = ''; this.#emit('photoerror'); } });
+    image.addEventListener('load', () => { if (current()) { el.ready = true; image.style.opacity = ''; this.#enable(); this.#draw(); } });
+    image.addEventListener('error', () => { if (current()) { this.#refocus = null; image.style.opacity = ''; this.#emit('photoerror'); } });
     image.src = src;
   }
-  // Only a photo that can be dragged may hold a touch; any other lets the page scroll.
-  #touch() { pin(this.#el.frame, { 'touch-action': this.#el.ready && !this.hasAttribute('disabled') ? 'none' : 'auto' }); }
+  // Only a photo that can be dragged may hold a touch; any other lets the page scroll. Nobody changes a photo they can't see.
+  #enable() {
+    const { frame, axes, ready } = this.#el, on = ready && !this.hasAttribute('disabled');
+    pin(frame, { 'touch-action': on ? 'var(--goh-photo-focus-touch, none)' : 'auto' });
+    for (const { slider } of Object.values(axes)) slider.disabled = !on;
+    if (!ready) return;
+    const active = this.ownerDocument.activeElement;
+    if (on && this.#refocus && this.ownerDocument.hasFocus() && (!active || active === this.ownerDocument.body)) this.#refocus.focus({ preventScroll: true });
+    this.#refocus = null;
+  }
+
+  // A slider jumps when touched, before the browser knows the touch is a scroll. Cancelled without moving sideways: put it back.
+  #undoOnScroll(slider, key) {
+    let from = null;
+    slider.addEventListener('pointerdown', (e) => { from ??= { id: e.pointerId, x: e.clientX, y: e.clientY, value: this.#state[key], zoom: this.#zoom, image: this.#el.image, sideways: false }; });
+    slider.addEventListener('input', () => { if (from) from.set = Math.min(slider.value / 100, key === 'zoom' ? this.#max : 1); });
+    slider.addEventListener('pointermove', (e) => { if (from?.id === e.pointerId) from.sideways = Math.abs(e.clientX - from.x) > Math.abs(e.clientY - from.y); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) slider.addEventListener(t, (e) => {
+      if (from?.id !== e.pointerId) return;
+      const was = from;
+      from = null;
+      // Not if it was turned off, has a new photo, or the site has set a value since.
+      if (t !== 'pointercancel' || was.sideways || slider.disabled || was.image !== this.#el.image || was.set !== this.#state[key]) return;
+      this.#set({ [key]: was.value }, true, was.zoom);
+    });
+  }
 
   #size() {
     const { frame, image } = this.#el;
     return { W: frame.clientWidth, H: frame.clientHeight, nw: image.naturalWidth, nh: image.naturalHeight };
   }
-  #set(next, byUser = false) {
+  #set(next, byUser = false, held) {
     const was = this.#state;
-    if (Number.isFinite(next?.zoom)) this.#zoom = next.zoom;
+    if (!byUser && Number.isFinite(next?.zoom)) this.#zoom = next.zoom;
     this.#state = m.merge(was, next, this.#max);
+    const changed = ['x', 'y', 'zoom'].some((k) => was[k] !== this.#state[k]);
+    if (byUser && changed) this.#zoom = held ?? this.#state.zoom; // what they see is what they chose
     this.#sync();
-    if (byUser && ['x', 'y', 'zoom'].some((k) => was[k] !== this.#state[k])) this.#emit('photofocus', this.value);
+    if (byUser && changed) this.#emit('photofocus', this.value);
   }
   #emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true })); }
 
@@ -138,7 +168,7 @@ export class GohPhotoFocus extends HTMLElement {
     if (!this.#el) return;
     for (const [key, { slider, output }] of Object.entries(this.#el.axes)) {
       slider.min = key === 'zoom' ? 100 : 0;
-      slider.max = key === 'zoom' ? this.#max * 100 : 100;
+      slider.max = key === 'zoom' ? Math.ceil(+(this.#max * 100).toFixed(6)) : 100; // 2.3 * 100 is 229.99…
       slider.defaultValue = this.#state[key] * 100; // so a form reset doesn't move it
       slider.value = this.#state[key] * 100;
       output.textContent = `${Math.round(this.#state[key] * 100)}%`;

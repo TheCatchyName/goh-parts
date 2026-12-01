@@ -14,7 +14,9 @@ const read = (site) => { const f = path.join(site, LOCK); return fs.existsSync(f
 /** A list of what is wrong with a site's copies; empty means all good. */
 export function check(site) {
   if (!fs.existsSync(path.join(site, LOCK))) return [`no ${LOCK} in ${site}`];
-  return Object.entries(read(site)).flatMap(([name, p]) => {
+  const pins = Object.entries(read(site));
+  if (!pins.length) return [`${LOCK} pins nothing`];
+  return pins.flatMap(([name, p]) => {
     const file = path.join(site, p.file);
     if (!fs.existsSync(file)) return [`${name}: ${p.file} is missing`];
     return sha256(file) === p.sha256 ? [] : [`${name}: ${p.file} was changed`];
