@@ -38,12 +38,12 @@ const list = all.map((p) => `<li><a href="/${p.name}/">${esc(p.title)}</a> <smal
 fs.writeFileSync(path.join(OUT, 'index.html'), page('goh-parts', 'Small, self-contained web components.', '/', `${render('README.md')}<h2>Parts</h2><ul class="parts">${list}</ul>`));
 fs.writeFileSync(path.join(OUT, '404.html'), page('Not found · goh-parts', 'That page is not here.', '/404', '<h1>Not found</h1><p>That page is not here. <a href="/">See all the parts</a>.</p>'));
 for (const p of all) {
-  const dir = path.join(OUT, p.name), demo = fs.readFileSync(path.join(ROOT, 'site/demos', `${p.name}.html`), 'utf8');
+  const dir = path.join(OUT, p.name), demoFile = path.join(ROOT, 'site/demos', `${p.name}.html`), demo = fs.existsSync(demoFile) ? fs.readFileSync(demoFile, 'utf8') : null; // a server-side part has no demo
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(OUT, `${p.name}.js`), await buildPart(p));
-  fs.cpSync(path.join(ROOT, 'site/demos', `${p.name}.js`), path.join(dir, 'demo.js'));
-  fs.writeFileSync(path.join(dir, 'index.html'), page(`${p.title} · goh-parts`, p.summary, `/${p.name}/`, render(`parts/${p.name}/README.md`).replace(/<\/h1>/, () => `</h1>\n${demo}`),
-    `<script type="module" src="/${p.name}.js"></script><script type="module" src="demo.js"></script>`));
+  if (demo !== null) fs.cpSync(path.join(ROOT, 'site/demos', `${p.name}.js`), path.join(dir, 'demo.js'));
+  fs.writeFileSync(path.join(dir, 'index.html'), page(`${p.title} · goh-parts`, p.summary, `/${p.name}/`, render(`parts/${p.name}/README.md`).replace(/<\/h1>/, () => `</h1>\n${demo ?? ''}`),
+    demo === null ? '' : `<script type="module" src="/${p.name}.js"></script><script type="module" src="demo.js"></script>`));
 }
 for (const [name, W, H] of [['wide', 1200, 800], ['tall', 600, 1000]]) {
   let s = '';
