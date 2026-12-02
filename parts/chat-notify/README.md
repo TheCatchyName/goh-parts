@@ -42,4 +42,4 @@ ctx.waitUntil(notify(env.CHAT_WEBHOOK_URL, {
 - Threads work in named spaces only.
 - Fact values are escaped for Chat's card markup; labels, the title, the event and the button text are plain text.
 - The link must start with `https://`, or no button is shown.
-- **Tested:** unit tests with a fake `fetch`. A real card has been posted to a test space only once this line says so.
+- **Tested:** unit tests with a fake `fetch`, and one real card in a test space (Chat on the web): title, empty "-", escaped text, button and thread all showed as meant.
