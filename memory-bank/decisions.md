@@ -45,4 +45,8 @@ Append-only: add new dated entries directly above the marker.
 - 2026-12-01: From the fresh-eyes review: each photo gets a new `img`, so a late load can't show the wrong one; released
   files are checked against `releases/checksums.json`; `--release` takes one part by name.
 
+- 2026-12-16: qr-svg is a module part like chat-notify, bundling qrcode-generator (MIT, notice kept in the file).
+  `qrSvg` checks its own input (text 1 to 1200, colour 6 hex digits) and throws, so a site cannot echo a bad value.
+  Colours come out as lower-case `#rrggbb`; otherwise its SVG is byte for byte what gohs.cc drew.
+
 <!-- END-OF-LOG: append new dated entries directly above this line -->

@@ -242,6 +242,21 @@ for (const name of process.argv[2] ? [process.argv[2]] : ['chromium', 'webkit', 
     ok('touch: a scroll starting on a slider scrolls and changes nothing', (await value(p)).x === 0.5 && (await p.evaluate(() => scrollY)) > 50, JSON.stringify(await value(p)) + (await p.evaluate(() => scrollY)));
     await p.context().close();
   }
+  // qr-svg demo: the built module drawing in the page
+  p = await open('/qr-svg/?color=213469');
+  await p.waitForSelector('#code svg path');
+  ok('qr: ?color= sets the colour', (await p.getAttribute('#code path', 'fill')) === '#213469');
+  await p.check('#logo');
+  ok('qr: the logo hole is filled', (await p.waitForFunction(() => document.querySelector('#qr-logo')?.getAttribute('href') === '/favicon.svg')) !== null && await p.evaluate(() => document.querySelector('#qr-logo').getBBox().width > 1));
+  await p.locator('#color').evaluate((e) => { e.value = '#ffee00'; e.dispatchEvent(new Event('input')); });
+  ok('qr: a light colour is warned about', /too light/.test(await p.textContent('#message')) && (await p.getAttribute('#code path', 'fill')) === '#ffee00');
+  ok('qr: no CSP violation or error', !(await p.evaluate(() => csp.length)) && !p.bad.length, p.bad.join(' | '));
+  await p.context().close();
+  p = await open('/qr-svg/?color=%22%3E%3Cb%3Ex');
+  await p.waitForSelector('#code svg path');
+  ok('qr: a bad ?color= is ignored, not echoed', (await p.getAttribute('#code path', 'fill')) === '#44546a' && !(await p.content()).includes('<b>x'));
+  await p.context().close();
+
   p = await open('/'); ok('home lists the part and links to GitHub', (await p.locator('.parts a[href="/photo-focus/"]').count()) === 1 && (await p.locator('a[href="https://github.com/TheCatchyName/goh-parts"]').count()) > 0);
   ok('the banner shows and the share image is 1200x630', await p.evaluate(async () => { const b = document.querySelector('main img'); await b.decode(); const og = document.querySelector('meta[property="og:image"]').content, i = new Image(); i.src = new URL(og).pathname; await i.decode(); return b.naturalWidth === 1200 && i.naturalWidth === 1200 && i.naturalHeight === 630 && og.startsWith('https://parts.gohs.cc/'); }));
   ok('the icons are there', await p.evaluate(async () => (await Promise.all([...document.querySelectorAll('link[rel*=icon]')].map((l) => new Promise((r) => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = l.href; })))).join() === 'true,true,true'));

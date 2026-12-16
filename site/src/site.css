@@ -34,3 +34,8 @@ select, button, input[type=file] { font: inherit; min-height: 44px; max-width: 1
 .loud div { border: 3px solid; }
 .loud input { width: 100%; padding: 4px; }
 .loud label { text-transform: uppercase; }
+
+/* qr-svg demo */
+input[type=text], input[type=color] { font: inherit; min-height: 44px; max-width: 100%; }
+#code { max-width: 16rem; }
+#code svg { display: block; width: 100%; height: auto; }

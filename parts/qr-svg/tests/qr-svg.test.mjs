@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { qrSvg, hexColor, contrastOnWhite, QR_MAX_CHARS } from '../src/qr-svg.js';
+import { buildPart, parts } from '../../../scripts/build.mjs';
+
+const size = (svg) => Number(/viewBox="0 0 (\d+)/.exec(svg)[1]);
+const dark = (svg) => [...svg.matchAll(/M(\d+) (\d+)h(\d+)/g)].map((m) => m.slice(1).map(Number));
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+
+test('the same SVG as gohs.cc drew on 2026-12-16 (colour now lower case)', () => {
+  assert.equal(sha(qrSvg('https://example.com/hello')), '146ef64c29114cfa93e932a9af13f8b3b9f2ee33e2b657d8cc29706b94d25038');
+  assert.equal(sha(qrSvg('GOHS.CC/AB12CD', { logo: true })), '35ab4689c63b6adb5002f774723dc4ad69561a5ace91cb9b5a243ffd0fd9277a');
+  assert.equal(sha(qrSvg('héllo wörld ✓', { color: '213469', logo: true })), '1a895d58564f1b5c665d30d05fec5f8cc4c71a4a0f0940e140b85b8e5051c33f');
+});
+
+test('leaves a 4-module quiet zone on every side', () => {
+  const svg = qrSvg('https://example.com/hello'), w = size(svg);
+  for (const [x, y, len] of dark(svg)) assert.ok(x >= 4 && y >= 4 && x + len <= w - 4 && y < w - 4, `${x} ${y} ${len}`);
+});
+
+test('uses alphanumeric mode for upper-case short links: a smaller code', () => {
+  assert.ok(size(qrSvg('GOHS.CC/AB12CD')) < size(qrSvg('https://gohs.cc/ab12cd')));
+});
+
+test('cuts a centred logo hole of whole modules, with no module in it', () => {
+  const svg = qrSvg('https://example.com/some-link', { logo: true }), w = size(svg);
+  const [, x, y, s] = /id="qr-logo" x="(\d+)" y="(\d+)" width="(\d+)"/.exec(svg).map(Number);
+  assert.equal(x - 1 + (s + 2) / 2, w / 2); // hole (logo plus 1-module border) centred exactly
+  for (const [mx, my, len] of dark(svg)) assert.ok(!(my >= y - 1 && my <= y + s && mx < x + s + 1 && mx + len > x - 1), `${mx} ${my}`);
+});
+
+test('no hole from version 7, where an alignment pattern sits at the centre', () => {
+  assert.ok(!qrSvg('https://example.com/' + 'a'.repeat(200), { logo: true }).includes('qr-logo'));
+});
+
+test('throws on empty, over-long or non-text input, and on a bad colour, never echoing it', () => {
+  for (const t of ['', 'x'.repeat(QR_MAX_CHARS + 1), undefined, 42]) assert.throws(() => qrSvg(t), RangeError);
+  assert.throws(() => qrSvg('é'.repeat(QR_MAX_CHARS)), /overflow|length/i); // within the limit, too long for a QR code
+  for (const color of ['red', '"/><script>', '#12345', '1234567', null]) assert.throws(() => qrSvg('a', { color }), (e) => e instanceof TypeError && !e.message.includes(String(color)));
+});
+
+test('the colour is used, with or without "#", in either case', () => {
+  for (const color of ['213469', '#213469', '#21346A']) assert.match(qrSvg('a', { color }), new RegExp(`fill="${hexColor(color)}"`));
+  assert.match(qrSvg('a'), /fill="#44546a"/);
+});
+
+test('hexColor: 6 hex digits with or without "#", else null', () => {
+  assert.equal(hexColor('213469'), '#213469');
+  assert.equal(hexColor('#ABCDEF'), '#abcdef');
+  for (const v of ['', '#', 'abc', '#abc', 'abcdeg', '##abcdef', ' abcdef', 'abcdef\n', 'abcdef0', 0xabcdef, null, undefined, {}]) assert.equal(hexColor(v), null, String(v));
+});
+
+test('contrastOnWhite: WCAG ratio, null for a bad colour', () => {
+  assert.equal(contrastOnWhite('#000000').toFixed(2), '21.00');
+  assert.equal(contrastOnWhite('ffffff'), 1);
+  assert.equal(contrastOnWhite('#767676').toFixed(2), '4.54');
+  assert.ok(contrastOnWhite('44546A') > 3 && contrastOnWhite('#ffd700') < 3);
+  assert.equal(contrastOnWhite('nope'), null);
+});
+
+test('the built file stands alone, keeps the library notice and draws the same SVG', async () => {
+  const data = (await buildPart(parts().find((p) => p.name === 'qr-svg'))).toString();
+  assert.ok(!/\bimport\b[^(]/.test(data.replace(/\/\*[\s\S]*?\*\//g, '')), 'no imports left');
+  assert.match(data, /Copyright \(c\) 2009 Kazuhiko Arase[\s\S]*Permission is hereby granted/);
+  const built = await import(`data:text/javascript;base64,${Buffer.from(data).toString('base64')}`);
+  assert.equal(built.qrSvg('GOHS.CC/AB12CD', { logo: true }), qrSvg('GOHS.CC/AB12CD', { logo: true }));
+});
