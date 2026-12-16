@@ -36,6 +36,6 @@ select, button, input[type=file] { font: inherit; min-height: 44px; max-width: 1
 .loud label { text-transform: uppercase; }
 
 /* qr-svg demo */
-input[type=text], input[type=color] { font: inherit; min-height: 44px; max-width: 100%; }
+.demo input[type=text], .demo input[type=color] { font: inherit; min-height: 44px; max-width: 100%; }
 #code { max-width: 16rem; }
 #code svg { display: block; width: 100%; height: auto; }

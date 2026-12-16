@@ -29,11 +29,12 @@ export function release(part, data, dir = path.join(part.dir, 'releases')) {
   return file;
 }
 
+// define is undefined so a bundled UMD library takes its CommonJS branch, even on a page with an AMD loader.
 export async function buildPart(part) {
   const licence = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8').replace(/\r\n/g, '\n').trim();
   const out = await build({
     absWorkingDir: ROOT, entryPoints: [path.join(part.dir, 'src', `${part.name}.js`)], bundle: true, minify: true, format: 'esm', target: 'es2022',
-    write: false, banner: { js: `/*! goh-parts ${part.name} ${part.version}\n${licence}\n*/` },
+    write: false, define: { define: 'undefined' }, banner: { js: `/*! goh-parts ${part.name} ${part.version}\n${licence}\n*/` },
   });
   return Buffer.from(out.outputFiles[0].contents);
 }

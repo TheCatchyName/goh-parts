@@ -11,9 +11,10 @@ function draw() {
     const img = $('code').querySelector('#qr-logo');
     if (img) img.setAttribute('href', '/favicon.svg');
     else if ($('logo').checked) note ||= 'This text is too long for a logo in the middle, so the code has none.';
-    $('code').setAttribute('aria-label', `QR code for ${text}`);
+    $('code').setAttribute('aria-label', `QR code for ${text.length > 80 ? `${text.slice(0, 80)}…` : text}`);
   } catch {
     $('code').textContent = '';
+    $('code').setAttribute('aria-label', 'No QR code');
     note = text ? 'Too long for a QR code.' : 'Type some text.';
   }
   $('message').textContent = note;

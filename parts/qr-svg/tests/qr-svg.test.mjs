@@ -31,12 +31,16 @@ test('cuts a centred logo hole of whole modules, with no module in it', () => {
 });
 
 test('no hole from version 7, where an alignment pattern sits at the centre', () => {
-  assert.ok(!qrSvg('https://example.com/' + 'a'.repeat(200), { logo: true }).includes('qr-logo'));
+  const v6 = qrSvg('a'.repeat(74), { logo: true }), v7 = qrSvg('a'.repeat(75), { logo: true });
+  assert.equal(size(v6), 41 + 8);
+  assert.match(v6, /id="qr-logo" x="21" y="21" width="7" height="7"/); // hole round(41 * 0.22) | 1 = 9, image 9 - 2
+  assert.equal(size(v7), 45 + 8);
+  assert.ok(!v7.includes('qr-logo'));
 });
 
 test('throws on empty, over-long or non-text input, and on a bad colour, never echoing it', () => {
   for (const t of ['', 'x'.repeat(QR_MAX_CHARS + 1), undefined, 42]) assert.throws(() => qrSvg(t), RangeError);
-  assert.throws(() => qrSvg('é'.repeat(QR_MAX_CHARS)), /overflow|length/i); // within the limit, too long for a QR code
+  assert.throws(() => qrSvg('é'.repeat(QR_MAX_CHARS)), RangeError); // within the limit, too long for a QR code
   for (const color of ['red', '"/><script>', '#12345', '1234567', null]) assert.throws(() => qrSvg('a', { color }), (e) => e instanceof TypeError && !e.message.includes(String(color)));
 });
 
@@ -63,6 +67,8 @@ test('the built file stands alone, keeps the library notice and draws the same S
   const data = (await buildPart(parts().find((p) => p.name === 'qr-svg'))).toString();
   assert.ok(!/\bimport\b[^(]/.test(data.replace(/\/\*[\s\S]*?\*\//g, '')), 'no imports left');
   assert.match(data, /Copyright \(c\) 2009 Kazuhiko Arase[\s\S]*Permission is hereby granted/);
+  globalThis.define = Object.assign(() => {}, { amd: true }); // a page with an AMD loader, such as RequireJS
   const built = await import(`data:text/javascript;base64,${Buffer.from(data).toString('base64')}`);
+  delete globalThis.define;
   assert.equal(built.qrSvg('GOHS.CC/AB12CD', { logo: true }), qrSvg('GOHS.CC/AB12CD', { logo: true }));
 });

@@ -1,6 +1,6 @@
 # Current work
 
-**Focus:** qr-svg 1.0.0 (MG-174): QR drawing as a module part, for gohs.cc and a second site's tool suite.
+**Focus:** qr-svg 1.0.0: QR drawing as a module part, for gohs.cc and a second site's tool suite.
 
 **Recently done:** qr-svg built with unit tests and a demo page checked in Chrome, WebKit and Firefox. chat-notify 0.1.0
 and photo-focus 1.0.0 are released.
