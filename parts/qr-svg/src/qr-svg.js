@@ -43,10 +43,17 @@ export function qrSvg(text, { color = QR_DEFAULT_COLOR, logo = false } = {}) {
   if (typeof text !== 'string' || !text || text.length > QR_MAX_CHARS) throw new RangeError(`qr-svg: text must be 1 to ${QR_MAX_CHARS} characters`);
   const fill = hexColor(color);
   if (!fill) throw new TypeError('qr-svg: color must be 6 hex digits');
-  const qr = qrcode(0, 'Q'); // Q recovers ~25% of modules; at versions 1-2 the logo hole uses most of that
-  // An all-uppercase payload (short links) fits alphanumeric mode: a much less dense code.
-  qr.addData(text, ALNUM.test(text) ? 'Alphanumeric' : 'Byte');
-  try { qr.make(); } catch { throw new RangeError('qr-svg: text too long for a QR code'); } // the library throws a bare string
+  const make = (version) => {
+    const code = qrcode(version, 'Q'); // Q recovers ~25% of modules
+    // An all-uppercase payload (short links) fits alphanumeric mode: a much less dense code.
+    code.addData(text, ALNUM.test(text) ? 'Alphanumeric' : 'Byte');
+    code.make();
+    return code;
+  };
+  let qr;
+  // With a logo, version 3 at least: at versions 1-2 the hole would use 83-91% of the error correction.
+  try { qr = logo ? make(3) : null; } catch { /* longer than version 3 holds: size it as usual */ }
+  try { qr ??= make(0); } catch { throw new RangeError('qr-svg: text too long for a QR code'); } // the library throws a bare string
   const n = qr.getModuleCount(); // always odd
   const withLogo = !!logo && n < 45;
   let lo = 0, hi = -1;

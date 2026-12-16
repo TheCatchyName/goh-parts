@@ -49,4 +49,7 @@ Append-only: add new dated entries directly above the marker.
   `qrSvg` checks its own input (text 1 to 1200, colour 6 hex digits) and throws, so a site cannot echo a bad value.
   Colours come out as lower-case `#rrggbb`; otherwise its SVG is byte for byte what gohs.cc drew.
 
+- 2026-12-16: The owner chose: with a logo, qr-svg makes version 3 at least (1.1.0). The blind review measured the
+  hole using 83-91% of the error correction at versions 1-2. Without a logo, output still matches gohs.cc.
+
 <!-- END-OF-LOG: append new dated entries directly above this line -->

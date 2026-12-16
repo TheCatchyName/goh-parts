@@ -8,10 +8,16 @@ const size = (svg) => Number(/viewBox="0 0 (\d+)/.exec(svg)[1]);
 const dark = (svg) => [...svg.matchAll(/M(\d+) (\d+)h(\d+)/g)].map((m) => m.slice(1).map(Number));
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
-test('the same SVG as gohs.cc drew on 2026-12-16 (colour now lower case)', () => {
+test('without a logo, the same SVG as gohs.cc drew on 2026-12-16 (colour now lower case)', () => {
   assert.equal(sha(qrSvg('https://example.com/hello')), '146ef64c29114cfa93e932a9af13f8b3b9f2ee33e2b657d8cc29706b94d25038');
-  assert.equal(sha(qrSvg('GOHS.CC/AB12CD', { logo: true })), '35ab4689c63b6adb5002f774723dc4ad69561a5ace91cb9b5a243ffd0fd9277a');
-  assert.equal(sha(qrSvg('héllo wörld ✓', { color: '213469', logo: true })), '1a895d58564f1b5c665d30d05fec5f8cc4c71a4a0f0940e140b85b8e5051c33f');
+  assert.equal(sha(qrSvg('GOHS.CC/AB12CD')), 'a5743f75ea8927622640f16e3076027ab08bcb73e64def4feb2c78ec2471f97c');
+  assert.equal(sha(qrSvg('héllo wörld ✓', { color: '213469' })), 'aef11f5d472ba73406c85de178f92cce87bd13607c9942c74fb068dada6bf9c0');
+});
+
+test('with a logo, at least version 3 (29 modules), so the hole leaves error correction to spare', () => {
+  assert.equal(size(qrSvg('GOHS.CC/AB12CD')), 21 + 8);
+  for (const t of ['GOHS.CC/AB12CD', 'a', 'a'.repeat(20)]) assert.match(qrSvg(t, { logo: true }), /viewBox="0 0 37 37"[\s\S]*id="qr-logo" x="16" y="16" width="5"/); // hole round(29 * 0.22) | 1 = 7
+  assert.equal(size(qrSvg('a'.repeat(33), { logo: true })), 33 + 8); // past version 3, sized as before
 });
 
 test('leaves a 4-module quiet zone on every side', () => {

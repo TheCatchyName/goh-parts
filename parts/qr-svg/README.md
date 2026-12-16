@@ -36,10 +36,10 @@ return new Response(svg, { headers: { 'content-type': 'image/svg+xml', 'x-conten
 ## Why it draws what it draws
 
 - **Quiet zone of 4 modules**, as the QR spec asks, so phone cameras lock on fast.
-- **Error correction Q** (about 25% of modules recoverable) covers the logo hole. On the smallest codes (versions 1
-  and 2, up to 20 bytes of text, or 29 upper-case characters) the hole uses most of that, so test your printed code on a phone.
+- **Error correction Q** (about 25% of modules recoverable) covers the logo hole.
+- **With a logo, version 3 at least** (29 modules). On versions 1 and 2 the hole would use 83-91% of the error
+  correction, so one smudge could stop a scan. Without a logo, short links stay as small as they can.
 - **Whole-module, odd-sized hole**, so it centres exactly and no module is half covered.
-- No minimum version: short links stay low-density, so they scan small.
 
 ## Good to know
 
