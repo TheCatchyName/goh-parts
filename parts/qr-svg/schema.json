@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "color": { "type": "string", "pattern": "^#?[0-9a-fA-F]{6}$", "default": "#44546a", "description": "The dark modules' colour. Keep its contrast on white at 3 or more." },
-    "ecc": { "enum": ["L", "M", "Q", "H"], "default": "Q", "description": "Error-correction level. Below eccFloor() is drawn, but warn." },
+    "ecc": { "enum": ["L", "M", "Q", "H"], "default": "Q", "description": "Error-correction level. eccFloor() gives M, or H with a logo; a lower level is drawn, but warn." },
     "logo": { "type": "boolean", "default": false, "description": "Leave a centred hole and an empty <image id=\"qr-logo\"> for the page to fill. Ignored from QR version 7." }
   },
   "additionalProperties": false

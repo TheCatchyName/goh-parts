@@ -36,11 +36,11 @@ export function contrastOnWhite(value) {
 }
 
 /**
- * The lowest error-correction level that is safe: M without a logo; Q with one, as the hole would use up to 92% of M's
- * budget (version 3) but at most 67% of Q's. qrSvg still draws a lower level if asked: the page warns.
+ * The lowest error-correction level that is safe: M without a logo; H with one, where the hole uses at most 55% of the
+ * budget (Q: 67%, M: 92% at version 3). qrSvg still draws a lower level if asked: the page warns.
  */
 export function eccFloor({ logo = false } = {}) {
-  return logo ? 'Q' : 'M';
+  return logo ? 'H' : 'M';
 }
 
 /**

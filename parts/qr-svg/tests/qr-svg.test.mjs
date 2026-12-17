@@ -80,12 +80,12 @@ function holeUse(v, level) { // the worst block's share of what it can correct, 
   return Math.max(...hit.map((h, j) => h.size / Math.floor((blocks[j].total - blocks[j].data) / 2)));
 }
 
-test('eccFloor: M without a logo; with one, the lowest level whose budget the hole fits at every version it appears', () => {
+test('eccFloor: M without a logo; H with one, so the hole leaves at least 45% of the budget for smudges', () => {
   assert.equal(eccFloor(), 'M');
   assert.equal(eccFloor({ logo: false }), 'M');
-  assert.equal(eccFloor({ logo: true }), 'Q');
+  assert.equal(eccFloor({ logo: true }), 'H'); // the owner's call: safety first; shorter text gives fewer dots
   assert.equal(Math.round(holeUse(3, 'Q') * 100), 67); // matches the blind review's own count
-  for (const v of [3, 4, 5, 6]) assert.ok(holeUse(v, 'Q') <= 0.67, `v${v} Q`);
+  assert.deepEqual([3, 4, 5, 6].map((v) => Math.round(holeUse(v, 'H') * 100)), [55, 50, 36, 36]);
   assert.ok(holeUse(3, 'M') > 0.9, 'M at version 3 would leave almost nothing');
 });
 

@@ -56,4 +56,7 @@ Append-only: add new dated entries directly above the marker.
   measured in the tests); a level below the floor is still drawn, and the page warns. `qrPng` lives in the part,
   browser only. A release can carry types: `src/<name>.d.ts` is frozen beside it and synced unpinned.
 
+- 2026-12-17: The owner chose H as the floor with a logo (qr-svg 1.2.1): safety first; people expect the code to
+  rearrange around an image, and shorter text gives fewer dots. Pushing and deploying wait for his yes, every time.
+
 <!-- END-OF-LOG: append new dated entries directly above this line -->

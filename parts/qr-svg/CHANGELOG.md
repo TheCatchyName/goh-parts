@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 (2026-12-17)
+
+- `eccFloor({ logo: true })` is now H, not Q: safety first. The hole uses at most 55% of H's budget. Without a logo it
+  stays M. `qrSvg` is unchanged.
+- README: import `qrPng`, don't inline it with `toString()`.
+
 ## 1.2.0 (2026-12-17)
 
 - `ecc` option (L, M, Q, H; Q if left out, so the SVG is unchanged for existing callers).

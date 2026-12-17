@@ -31,7 +31,7 @@ return new Response(svg, { headers: { 'content-type': 'image/svg+xml', 'x-conten
   Left out, it is `Q`. A higher level makes a denser code.
 - **It throws** a RangeError on empty or over-long text or text too long for a QR code, and a TypeError on a bad
   colour or level. Error messages never repeat what was passed in.
-- **`eccFloor({ logo })`** is the lowest safe level: `M` without a logo, `Q` with one. Snap a level picker to it. A
+- **`eccFloor({ logo })`** is the lowest safe level: `M` without a logo, `H` with one. Snap a level picker to it. A
   lower level is still drawn if asked: tell the person to scan it to test before printing. Pass `logo: true` only when
   a hole was drawn (the SVG has `#qr-logo`): long text gets none.
 - **`qrPng(svg, size)`** (browser only) turns a `qrSvg()` SVG, as the string or the element's `outerHTML`, into a PNG
@@ -48,8 +48,10 @@ return new Response(svg, { headers: { 'content-type': 'image/svg+xml', 'x-conten
 ## Why it draws what it draws
 
 - **Quiet zone of 4 modules**, as the QR spec asks, so phone cameras lock on fast.
-- **Error correction Q by default.** With a logo, Q is the lowest level whose budget the hole fits at every version
-  it appears (versions 3 to 6): it uses at most 67% of Q's, but 92% of M's at version 3. This is measured in the tests.
+- **Error correction Q by default.** `eccFloor` asks for H with a logo: safety first. The hole then uses at most 55%
+  of the budget at the versions it appears in (3 to 6), against 67% for Q and 92% for M at version 3, so more is left
+  for smudges and glare. This is measured in the tests. H makes a denser code, and the hole goes from version 7: at H
+  that is over 58 bytes of text (84 upper-case characters). For fewer dots, shorten the link.
 - **With a logo, version 3 at least** (29 modules). On versions 1 and 2 the hole would use 83-91% of the error
   correction, so one smudge could stop a scan. Without a logo, short links stay as small as they can.
 - **Whole-module, odd-sized hole**, so it centres exactly and no module is half covered.

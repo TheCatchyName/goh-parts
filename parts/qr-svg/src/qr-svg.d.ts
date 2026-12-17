@@ -14,7 +14,7 @@ export const QR_DEFAULT_COLOR: '#44546a';
 export function hexColor(value: unknown): string | null;
 /** WCAG contrast ratio on white (1 to 21), or null if not a colour code. Warn below 3. */
 export function contrastOnWhite(value: unknown): number | null;
-/** The lowest safe level: "M" without a logo, "Q" with one. */
+/** The lowest safe level: "M" without a logo, "H" with one. */
 export function eccFloor(options?: { logo?: boolean }): Ecc;
 /** The SVG string. Throws RangeError (text) or TypeError (color, ecc). */
 export function qrSvg(text: string, options?: QrOptions): string;

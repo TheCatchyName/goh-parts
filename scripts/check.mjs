@@ -250,7 +250,7 @@ for (const name of process.argv[2] ? [process.argv[2]] : ['chromium', 'webkit', 
   ok('qr: the logo hole is filled', (await p.waitForFunction(() => document.querySelector('#qr-logo')?.getAttribute('href') === '/favicon.svg')) !== null && await p.evaluate(() => document.querySelector('#qr-logo').getBBox().width > 1));
   await p.locator('#color').evaluate((e) => { e.value = '#ffee00'; e.dispatchEvent(new Event('input')); });
   ok('qr: a light colour is warned about', /too light/.test(await p.textContent('#message')) && (await p.getAttribute('#code path', 'fill')) === '#ffee00');
-  ok('qr: a logo snaps the level to Q', (await p.inputValue('#ecc')) === 'Q');
+  ok('qr: a logo snaps the level to H', (await p.inputValue('#ecc')) === 'H');
   await p.selectOption('#ecc', 'L');
   ok('qr: below the safe level is drawn, with a warning', /scan to test/.test(await p.textContent('#message')) && (await p.locator('#code path').count()) === 1);
   await p.selectOption('#ecc', 'Q');
