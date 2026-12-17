@@ -24,11 +24,11 @@ export function release(part, data, dir = path.join(part.dir, 'releases'), types
   const known = sums[part.version] ?? (fs.existsSync(file) ? sha256(fs.readFileSync(file)) : sum);
   if (known !== sum) throw new Error(`${part.name} ${part.version} is already released. Raise the version.`);
   fs.mkdirSync(dir, { recursive: true });
-  const dts = file.replace(/\.js$/, '.d.ts');
-  if (types !== undefined && fs.existsSync(dts) && fs.readFileSync(dts, 'utf8') !== types) throw new Error(`${part.name} ${part.version} is already released with other types. Raise the version.`);
+  const dts = file.replace(/\.js$/, '.d.ts'), typesKey = `${part.version}.d.ts`, typesSum = types === undefined ? undefined : sha256(types);
+  if (types !== undefined && (sums[typesKey] ?? (fs.existsSync(dts) ? sha256(fs.readFileSync(dts)) : typesSum)) !== typesSum) throw new Error(`${part.name} ${part.version} is already released with other types. Raise the version.`);
   if (!fs.existsSync(file)) fs.writeFileSync(file, data, { flag: 'wx' });
   if (types !== undefined && !fs.existsSync(dts)) fs.writeFileSync(dts, types, { flag: 'wx' });
-  fs.writeFileSync(list, `${JSON.stringify({ ...sums, [part.version]: sum }, null, 2)}\n`);
+  fs.writeFileSync(list, `${JSON.stringify({ ...sums, [part.version]: sum, ...(typesSum && { [typesKey]: typesSum }) }, null, 2)}\n`);
   return file;
 }
 

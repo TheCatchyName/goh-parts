@@ -255,7 +255,7 @@ for (const name of process.argv[2] ? [process.argv[2]] : ['chromium', 'webkit', 
   ok('qr: below the safe level is drawn, with a warning', /scan to test/.test(await p.textContent('#message')) && (await p.locator('#code path').count()) === 1);
   await p.selectOption('#ecc', 'Q');
   await p.click('#png');
-  ok('qr: the demo makes a PNG', (await p.waitForFunction(() => /PNG ready|Could not|Too big/.exec(document.querySelector('#saved').textContent)?.[0])).jsonValue().then((t) => t === 'PNG ready'), await p.textContent('#saved'));
+  ok('qr: the demo makes a PNG', (await (await p.waitForFunction(() => /PNG ready|Could not|Too big/.exec(document.querySelector('#saved').textContent)?.[0])).jsonValue()) === 'PNG ready', await p.textContent('#saved'));
   const png = await p.evaluate(async () => {
     const { qrSvg, qrPng } = await import('/qr-svg.js');
     const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -267,14 +267,23 @@ for (const name of process.argv[2] ? [process.argv[2]] : ['chromium', 'webkit', 
     const href = red.toDataURL();
     const withLogo = await pixels(await qrPng(qrSvg('GOHS.CC/AB12CD', { logo: true }).replace('<image id="qr-logo"', `<image id="qr-logo" href="${href}"`), 740));
     const mid = withLogo.d.slice((370 * 740 + 370) * 4, (370 * 740 + 370) * 4 + 3).join();
+    // A panel may pass the element's outerHTML (<rect></rect>, not <rect/>), with the href set there. A template is inert, so nothing loads.
+    const t = document.createElement('template');
+    t.innerHTML = qrSvg('GOHS.CC/AB12CD', { logo: true, color: '213469' });
+    t.content.querySelector('#qr-logo').setAttribute('href', href);
+    const outer = await pixels(await qrPng(t.content.firstChild.outerHTML, 1000)), top = new Set(); // 1000 is no multiple of 37 modules, so smoothing would show
+    for (let i = 1000 * 110 * 4; i < 1000 * 300 * 4; i += 4) top.add(outer.d.slice(i, i + 4).join());
+    const sized = (await pixels(await qrPng(qrSvg('a').replace('<svg ', '<svg width="100" '), 300))).w;
     let big; try { await qrPng(qrSvg('a'), 40000); big = 'made'; } catch (e) { big = e.name; }
     let link; try { await qrPng(qrSvg('a', { logo: true }).replace('<image id="qr-logo"', '<image id="qr-logo" href="/favicon.svg"'), 64); link = 'made'; } catch (e) { link = e.name; }
-    return { w: plain.w, colours: [...seen].sort().join(' '), mid, big, link };
+    return { w: plain.w, colours: [...seen].sort().join(' '), mid, big, link, outer: [...top].sort().join(' '), outerMid: outer.d.slice((500 * 1000 + 500) * 4, (500 * 1000 + 500) * 4 + 3).join(), sized };
   });
   ok('qr: PNG is the size asked, with crisp edges (two colours only)', png.w === 1024 && png.colours === '255,255,255,255 33,52,105,255', JSON.stringify(png));
   ok('qr: PNG shows a data: URL logo', png.mid === '255,0,0', png.mid);
   ok('qr: a PNG too big for the device is a RangeError', png.big === 'RangeError', png.big);
   ok('qr: a logo that is not a data: URL is refused', png.link === 'TypeError', png.link);
+  ok('qr: outerHTML gives the same crisp PNG, logo included', png.outer === '255,255,255,255 33,52,105,255' && png.outerMid === '255,0,0', JSON.stringify(png));
+  ok('qr: an SVG that already has a width still converts', png.sized === 300, png.sized);
   ok('qr: no CSP violation or error',!(await p.evaluate(() => csp.length)) && !p.bad.length, p.bad.join(' | '));
   await p.context().close();
   p = await open('/qr-svg/?color=%22%3E%3Cb%3Ex');

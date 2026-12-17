@@ -18,5 +18,5 @@ export function contrastOnWhite(value: unknown): number | null;
 export function eccFloor(options?: { logo?: boolean }): Ecc;
 /** The SVG string. Throws RangeError (text) or TypeError (color, ecc). */
 export function qrSvg(text: string, options?: QrOptions): string;
-/** Browser only: a PNG of a qrSvg() SVG. Throws RangeError if the device cannot make a canvas this big. */
+/** Browser only: a PNG of a qrSvg() SVG (string or outerHTML). Throws RangeError if the device cannot make a canvas this big, TypeError for another SVG or a logo that is not a data: URL, Error outside a browser. */
 export function qrPng(svg: string, size: number): Promise<Blob>;

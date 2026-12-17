@@ -8,11 +8,12 @@ function draw() {
   const color = $('color').value, text = $('text').value, logo = $('logo').checked, ecc = $('ecc').value;
   const notes = [];
   if (contrastOnWhite(color) < 3) notes.push('That colour is too light to scan reliably. Pick a darker one.');
-  if (LEVELS.indexOf(ecc) < LEVELS.indexOf(eccFloor({ logo }))) notes.push('Below the safe level: please scan to test before printing.');
   try {
     svg = qrSvg(text, { color, logo, ecc });
     $('code').innerHTML = svg; // our own SVG; the text is never echoed into it
     const img = $('code').querySelector('#qr-logo');
+    // The floor follows the hole actually drawn: long text gets none.
+    if (LEVELS.indexOf(ecc) < LEVELS.indexOf(eccFloor({ logo: !!img }))) notes.push('Below the safe level: please scan to test before printing.');
     if (img) img.setAttribute('href', '/favicon.svg');
     else if (logo) notes.push('This text is too long for a logo in the middle, so the code has none.');
     $('code').setAttribute('aria-label', `QR code for ${text.length > 80 ? `${text.slice(0, 80)}…` : text}`);

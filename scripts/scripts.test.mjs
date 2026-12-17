@@ -52,6 +52,9 @@ test('types are released beside the file, frozen too, and sync copies them', (t)
   release({ name: 'p', version: '1.0.0' }, Buffer.from('a'), dir, 'export const a: 1;');
   release({ name: 'p', version: '1.0.0' }, Buffer.from('a'), dir, 'export const a: 1;');
   assert.throws(() => release({ name: 'p', version: '1.0.0' }, Buffer.from('a'), dir, 'export const a: 2;'), /already released/);
+  fs.rmSync(path.join(dir, 'p-1.0.0.d.ts'));
+  assert.throws(() => release({ name: 'p', version: '1.0.0' }, Buffer.from('a'), dir, 'export const a: 2;'), /already released/, 'deleted types stay frozen');
+  release({ name: 'p', version: '1.0.0' }, Buffer.from('a'), dir, 'export const a: 1;');
   sync('p@1.0.0', 'js', site, lib);
   assert.equal(fs.readFileSync(path.join(site, 'js/p-1.0.0.d.ts'), 'utf8'), 'export const a: 1;');
   assert.deepEqual(check(site), []);

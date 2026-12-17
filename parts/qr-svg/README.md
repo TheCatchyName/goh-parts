@@ -32,10 +32,12 @@ return new Response(svg, { headers: { 'content-type': 'image/svg+xml', 'x-conten
 - **It throws** a RangeError on empty or over-long text or text too long for a QR code, and a TypeError on a bad
   colour or level. Error messages never repeat what was passed in.
 - **`eccFloor({ logo })`** is the lowest safe level: `M` without a logo, `Q` with one. Snap a level picker to it. A
-  lower level is still drawn if asked: tell the person to scan it to test before printing.
-- **`qrPng(svg, size)`** (browser only) turns a `qrSvg()` SVG into a PNG Blob, `size` pixels square, with crisp
-  module edges. A logo must be set as a `data:` URL, as an SVG drawn as an image loads nothing else; any other `href`
-  is a TypeError. If the device cannot make a canvas that big it throws a RangeError: say "too big for this device,
+  lower level is still drawn if asked: tell the person to scan it to test before printing. Pass `logo: true` only when
+  a hole was drawn (the SVG has `#qr-logo`): long text gets none.
+- **`qrPng(svg, size)`** (browser only) turns a `qrSvg()` SVG, as the string or the element's `outerHTML`, into a PNG
+  Blob, `size` pixels square, with crisp module edges. A logo must be set as a `data:` URL, as an SVG drawn as an image
+  loads nothing else; any other `href` is a TypeError. Under a strict CSP (no `data:` in `img-src`), keep a normal URL
+  on the page and put the `data:` URL only into the string you pass to `qrPng`. If the device cannot make a canvas that big it throws a RangeError: say "too big for this device,
   use the SVG". iPhone Safari stops at about 16.7 million pixels, so 4096 square works there and 8192 does not.
   Importing the file outside a browser is fine; calling `qrPng` there throws.
 - **`hexColor(value)`** returns `#rrggbb` (lower case) for 6 hex digits with or without `#`, and `null` for anything
@@ -54,6 +56,7 @@ return new Response(svg, { headers: { 'content-type': 'image/svg+xml', 'x-conten
 
 ## Good to know
 
+- **Types:** the sync script copies `qr-svg-x.y.z.d.ts` beside the file and replaces it each time: don't edit it.
 - The colour panel, the logo picker and any branding stay in your site. The part only draws.
 - The SVG carries none of the text, so a page can put it in with `innerHTML`.
 - The SVG's colour is written in lower case.
