@@ -56,6 +56,9 @@ return new Response(svg, { headers: { 'content-type': 'image/svg+xml', 'x-conten
 
 ## Good to know
 
+- **Import it, don't inline it.** Sending `qrPng` to the page with `toString()` breaks if your bundler renames or
+  wraps functions: Wrangler's esbuild `keepNames` wraps its inner helper in `__name()`, which the page does not have.
+  Serve the file and import it, or define `var __name = (f) => f` on the page.
 - **Types:** the sync script copies `qr-svg-x.y.z.d.ts` beside the file and replaces it each time: don't edit it.
 - The colour panel, the logo picker and any branding stay in your site. The part only draws.
 - The SVG carries none of the text, so a page can put it in with `innerHTML`.
