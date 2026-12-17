@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { qrSvg, hexColor, contrastOnWhite, QR_MAX_CHARS } from '../src/qr-svg.js';
+import { qrSvg, hexColor, contrastOnWhite, eccFloor, qrPng, QR_MAX_CHARS } from '../src/qr-svg.js';
 import { buildPart, parts } from '../../../scripts/build.mjs';
 
 const size = (svg) => Number(/viewBox="0 0 (\d+)/.exec(svg)[1]);
@@ -55,6 +55,44 @@ test('the colour is used, with or without "#", in either case', () => {
   assert.match(qrSvg('a'), /fill="#44546a"/);
 });
 
+test('ecc picks the error-correction level; left out it is Q, as before', () => {
+  const t = 'https://example.com/hello';
+  assert.equal(qrSvg(t, { ecc: 'Q' }), qrSvg(t));
+  assert.deepEqual(['L', 'M', 'Q', 'H'].map((ecc) => size(qrSvg(t, { ecc }))), [25 + 8, 25 + 8, 29 + 8, 33 + 8]);
+  for (const ecc of ['q', 'X', '', null, 3]) assert.throws(() => qrSvg(t, { ecc }), TypeError);
+  assert.equal(size(qrSvg('GOHS.CC/AB12CD', { ecc: 'L', logo: true })), 29 + 8); // below the floor is drawn, still version 3 at least
+});
+
+// Which codewords the logo hole covers, per Reed-Solomon block (QR spec: placement, interleaving, block table).
+const BLOCKS = { 3: { L: [[1, 70, 55]], M: [[1, 70, 44]], Q: [[2, 35, 17]], H: [[2, 35, 13]] },
+  4: { L: [[1, 100, 80]], M: [[2, 50, 32]], Q: [[2, 50, 24]], H: [[4, 25, 9]] },
+  5: { L: [[1, 134, 108]], M: [[2, 67, 43]], Q: [[2, 33, 15], [2, 34, 16]], H: [[2, 33, 11], [2, 34, 12]] },
+  6: { L: [[2, 86, 68]], M: [[4, 43, 27]], Q: [[4, 43, 19]], H: [[4, 43, 15]] } };
+function holeUse(v, level) { // the worst block's share of what it can correct, if every covered codeword reads wrong
+  const n = 17 + 4 * v, a = n - 7, fixed = (r, c) => (r < 9 && c < 9) || (r < 9 && c >= n - 8) || (r >= n - 8 && c < 9) || r === 6 || c === 6 || (Math.abs(r - a) <= 2 && Math.abs(c - a) <= 2);
+  const order = [];
+  for (let c = n - 1, up = true; c > 0; c -= 2, up = !up) { if (c === 6) c = 5; for (let i = 0; i < n; i++) { const r = up ? n - 1 - i : i; for (const x of [c, c - 1]) if (!fixed(r, x)) order.push([r, x]); } }
+  const blocks = BLOCKS[v][level].flatMap(([k, total, data]) => Array(k).fill({ total, data })), seq = [];
+  for (let i = 0; i < Math.max(...blocks.map((b) => b.data)); i++) blocks.forEach((b, j) => i < b.data && seq.push(j));
+  for (let i = 0; i < blocks[0].total - blocks[0].data; i++) blocks.forEach((_, j) => seq.push(j));
+  const m = Math.round(n * 0.22) | 1, lo = (n - m) / 2, hit = blocks.map(() => new Set());
+  order.forEach(([r, c], bit) => { if (bit >> 3 < seq.length && r >= lo && r < lo + m && c >= lo && c < lo + m) hit[seq[bit >> 3]].add(bit >> 3); });
+  return Math.max(...hit.map((h, j) => h.size / Math.floor((blocks[j].total - blocks[j].data) / 2)));
+}
+
+test('eccFloor: M without a logo; with one, the lowest level whose budget the hole fits at every version it appears', () => {
+  assert.equal(eccFloor(), 'M');
+  assert.equal(eccFloor({ logo: false }), 'M');
+  assert.equal(eccFloor({ logo: true }), 'Q');
+  assert.equal(Math.round(holeUse(3, 'Q') * 100), 67); // matches the blind review's own count
+  for (const v of [3, 4, 5, 6]) assert.ok(holeUse(v, 'Q') <= 0.67, `v${v} Q`);
+  assert.ok(holeUse(3, 'M') > 0.9, 'M at version 3 would leave almost nothing');
+});
+
+test('qrPng is for browsers: outside one it says so', async () => {
+  await assert.rejects(qrPng(qrSvg('a'), 1024), /browser/);
+});
+
 test('hexColor: 6 hex digits with or without "#", else null', () => {
   assert.equal(hexColor('213469'), '#213469');
   assert.equal(hexColor('#ABCDEF'), '#abcdef');
@@ -77,4 +115,10 @@ test('the built file stands alone, keeps the library notice and draws the same S
   const built = await import(`data:text/javascript;base64,${Buffer.from(data).toString('base64')}`);
   delete globalThis.define;
   assert.equal(built.qrSvg('GOHS.CC/AB12CD', { logo: true }), qrSvg('GOHS.CC/AB12CD', { logo: true }));
+});
+
+test('the types name every export, and only those', async () => {
+  const dts = (await import('node:fs')).readFileSync(new URL('../src/qr-svg.d.ts', import.meta.url), 'utf8');
+  const named = [...dts.matchAll(/^export (?:function|const) (\w+)/gm)].map((m) => m[1]).sort();
+  assert.deepEqual(named, Object.keys(await import('../src/qr-svg.js')).sort());
 });

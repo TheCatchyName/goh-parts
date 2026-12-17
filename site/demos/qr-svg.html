@@ -1,7 +1,10 @@
 <section class="demo" aria-labelledby="try"><h2 id="try">Try it</h2>
 <p class="controls"><label>Text <input type="text" id="text" value="https://example.com/hello" maxlength="1200"></label>
 <label>Colour <input type="color" id="color" value="#44546a"></label>
-<label><input type="checkbox" id="logo"> Space for a logo</label></p>
+<label><input type="checkbox" id="logo"> Space for a logo</label>
+<label>Error correction <select id="ecc"><option>L</option><option selected>M</option><option>Q</option><option>H</option></select></label></p>
 <p><small>Add <code>?color=213469</code> to this page's address to start with that colour.</small></p>
 <div id="code" role="img" aria-label="QR code"></div>
-<p id="message" role="status"></p></section>
+<p id="message" role="status"></p>
+<p class="controls"><label>PNG size <select id="size"><option>1024</option><option selected>2048</option><option>4096</option><option>8192</option></select></label>
+<button type="button" id="png">Download PNG</button> <span id="saved" role="status"></span></p></section>

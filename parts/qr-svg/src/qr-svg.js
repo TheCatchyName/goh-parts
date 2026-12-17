@@ -18,6 +18,7 @@ export const QR_MAX_CHARS = 1200;
 export const QR_DEFAULT_COLOR = '#44546a';
 const QUIET = 4; // modules of white border: the QR spec's quiet zone, so phones lock on fast
 const ALNUM = /^[0-9A-Z $%*+\-./:]*$/;
+const LEVELS = ['L', 'M', 'Q', 'H'];
 
 /** A colour code of 6 hex digits, with or without "#", as "#rrggbb". Anything else gives null, so a bad value is never echoed. */
 export function hexColor(value) {
@@ -35,16 +36,26 @@ export function contrastOnWhite(value) {
 }
 
 /**
+ * The lowest error-correction level that is safe: M without a logo; Q with one, as the hole would use up to 92% of M's
+ * budget (version 3) but at most 67% of Q's. qrSvg still draws a lower level if asked: the page warns.
+ */
+export function eccFloor({ logo = false } = {}) {
+  return logo ? 'Q' : 'M';
+}
+
+/**
  * SVG of `text`, sized in modules (CSS scales it). With `logo`, a centred hole of whole modules (one white module of
  * border included) is left empty, plus an empty `<image id="qr-logo">` the page fills. No hole from version 7, where an
- * alignment pattern sits at the centre. Throws on empty text, over QR_MAX_CHARS, too long for a QR code, or a bad colour.
+ * alignment pattern sits at the centre. Throws on empty text, over QR_MAX_CHARS, too long for a QR code, a bad colour or a bad `ecc`
+ * (L, M, Q or H; Q if left out).
  */
-export function qrSvg(text, { color = QR_DEFAULT_COLOR, logo = false } = {}) {
+export function qrSvg(text, { color = QR_DEFAULT_COLOR, logo = false, ecc = 'Q' } = {}) {
   if (typeof text !== 'string' || !text || text.length > QR_MAX_CHARS) throw new RangeError(`qr-svg: text must be 1 to ${QR_MAX_CHARS} characters`);
   const fill = hexColor(color);
   if (!fill) throw new TypeError('qr-svg: color must be 6 hex digits');
+  if (!LEVELS.includes(ecc)) throw new TypeError('qr-svg: ecc must be L, M, Q or H');
   const make = (version) => {
-    const code = qrcode(version, 'Q'); // Q recovers ~25% of modules
+    const code = qrcode(version, ecc); // Q recovers ~25% of modules
     // An all-uppercase payload (short links) fits alphanumeric mode: a much less dense code.
     code.addData(text, ALNUM.test(text) ? 'Alphanumeric' : 'Byte');
     code.make();
@@ -74,4 +85,42 @@ export function qrSvg(text, { color = QR_DEFAULT_COLOR, logo = false } = {}) {
   const w = n + QUIET * 2;
   const img = withLogo ? `<image id="qr-logo" x="${lo + QUIET + 1}" y="${lo + QUIET + 1}" width="${hi - lo - 1}" height="${hi - lo - 1}" preserveAspectRatio="xMidYMid meet"/>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${w}" shape-rendering="crispEdges"><rect width="${w}" height="${w}" fill="#fff"/><path fill="${fill}" d="${d}"/>${img}</svg>`;
+}
+
+/**
+ * Browser only: a PNG Blob of a qrSvg() SVG, `size` pixels square, with crisp module edges. A logo's href must be a
+ * data: URL: an SVG drawn as an image loads nothing else. Throws a RangeError if this device cannot make a canvas that
+ * big (iPhone Safari stops at about 16.7 million pixels, so 4096 square), and an Error outside a browser.
+ */
+export async function qrPng(svg, size) {
+  if (typeof document === 'undefined') throw new Error('qr-svg: qrPng needs a browser');
+  if (!Number.isInteger(size) || size < 1) throw new RangeError('qr-svg: size must be a whole number of pixels');
+  const w = Number(/^<svg [^>]*viewBox="0 0 (\d+) \d+"/.exec(svg)?.[1]), logo = /<image [^>]*\bhref="([^"]*)"/.exec(svg)?.[1];
+  if (!w) throw new TypeError('qr-svg: not a qrSvg() SVG');
+  if (logo !== undefined && !logo.startsWith('data:')) throw new TypeError('qr-svg: the logo must be a data: URL');
+  // A width and height, or Firefox will not draw it on a canvas.
+  const load = async (markup, px) => {
+    const url = URL.createObjectURL(new Blob([markup.replace('<svg ', `<svg width="${px}" height="${px}" `)], { type: 'image/svg+xml' })), img = new Image();
+    img.src = url;
+    try { await img.decode(); } finally { URL.revokeObjectURL(url); }
+    return img;
+  };
+  // Modules at one pixel each, then scaled up unsmoothed: browsers smooth a scaled SVG whatever it asks.
+  const modules = document.createElement('canvas');
+  modules.width = modules.height = w;
+  modules.getContext('2d').drawImage(await load(svg.replace(/<image [^>]*\/>/, ''), w), 0, 0);
+  const picture = logo === undefined ? null : await load(svg.replace(/<rect [^>]*\/>|<path [^>]*\/>/g, ''), size);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  let blob = null;
+  try {
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(modules, 0, 0, size, size);
+    if (picture) ctx.drawImage(picture, 0, 0, size, size);
+    // A canvas over the device's limit can fail without a word: the white corner then reads back empty.
+    if (ctx.getImageData(0, 0, 1, 1).data[3] === 255) blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+  } catch { /* no context, or out of memory: too big */ }
+  if (!blob) throw new RangeError(`qr-svg: ${size} pixels is too big for this device`);
+  return blob;
 }

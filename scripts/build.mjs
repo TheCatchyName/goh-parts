@@ -17,14 +17,17 @@ export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 /** Run as a script, even through a link: the two paths can differ only by links. */
 export const isMain = (url) => !!process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(url));
 
-/** Copies a build into releases/ and records its checksum. A version's bytes never change, even if the file is deleted. */
-export function release(part, data, dir = path.join(part.dir, 'releases')) {
+/** Copies a build (and its types, if any) into releases/ and records its checksum. A version's bytes never change, even if the file is deleted. */
+export function release(part, data, dir = path.join(part.dir, 'releases'), types) {
   const file = path.join(dir, `${part.name}-${part.version}.js`);
   const list = path.join(dir, 'checksums.json'), sums = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, 'utf8')) : {}, sum = sha256(data);
   const known = sums[part.version] ?? (fs.existsSync(file) ? sha256(fs.readFileSync(file)) : sum);
   if (known !== sum) throw new Error(`${part.name} ${part.version} is already released. Raise the version.`);
   fs.mkdirSync(dir, { recursive: true });
+  const dts = file.replace(/\.js$/, '.d.ts');
+  if (types !== undefined && fs.existsSync(dts) && fs.readFileSync(dts, 'utf8') !== types) throw new Error(`${part.name} ${part.version} is already released with other types. Raise the version.`);
   if (!fs.existsSync(file)) fs.writeFileSync(file, data, { flag: 'wx' });
+  if (types !== undefined && !fs.existsSync(dts)) fs.writeFileSync(dts, types, { flag: 'wx' });
   fs.writeFileSync(list, `${JSON.stringify({ ...sums, [part.version]: sum }, null, 2)}\n`);
   return file;
 }
@@ -47,6 +50,7 @@ if (isMain(import.meta.url)) {
     const data = await buildPart(part);
     fs.writeFileSync(path.join(ROOT, 'dist', `${part.name}.js`), data);
     console.log(part.name, part.version, data.length, 'bytes,', zlib.gzipSync(data, { level: 9 }).length, 'gzip');
-    if (part.name === wanted) console.log('released', path.relative(ROOT, release(part, data)));
+    const dts = path.join(part.dir, 'src', `${part.name}.d.ts`);
+    if (part.name === wanted) console.log('released', path.relative(ROOT, release(part, data, undefined, fs.existsSync(dts) ? fs.readFileSync(dts, 'utf8') : undefined)));
   }
 }

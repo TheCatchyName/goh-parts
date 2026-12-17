@@ -52,4 +52,8 @@ Append-only: add new dated entries directly above the marker.
 - 2026-12-16: The owner chose: with a logo, qr-svg makes version 3 at least (1.1.0). The blind review measured the
   hole using 83-91% of the error correction at versions 1-2. Without a logo, output still matches gohs.cc.
 
+- 2026-12-17: qr-svg 1.2.0 (owner's answers): an `ecc` option, Q if left out; `eccFloor` (M, or Q with a logo, as
+  measured in the tests); a level below the floor is still drawn, and the page warns. `qrPng` lives in the part,
+  browser only. A release can carry types: `src/<name>.d.ts` is frozen beside it and synced unpinned.
+
 <!-- END-OF-LOG: append new dated entries directly above this line -->

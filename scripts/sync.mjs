@@ -37,6 +37,8 @@ export function sync(spec, folder, site, library = path.resolve(import.meta.dirn
   if (fs.existsSync(to) && sha256(to) !== sum) throw new Error(`${inside} is already there and is not this release`);
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.copyFileSync(from, to);
+  const dts = from.replace(/\.js$/, '.d.ts'); // types: copied beside it, not pinned, as they never run
+  if (fs.existsSync(dts)) fs.copyFileSync(dts, to.replace(/\.js$/, '.d.ts'));
   pins[name] = { version, file: inside.replaceAll('\\', '/'), sha256: sum };
   fs.writeFileSync(path.join(site, LOCK), `${JSON.stringify(pins, null, 2)}\n`);
   return pins[name];

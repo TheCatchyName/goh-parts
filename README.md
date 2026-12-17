@@ -17,6 +17,7 @@ node ../goh-parts/scripts/sync.mjs photo-focus@1.0.0 public/js
 node ../goh-parts/scripts/sync.mjs --check
 ```
 
+If the part ships types, its `.d.ts` is copied beside it, unpinned.
 `--check` fails if a pinned copy was changed or is missing. A released file never changes; a fix gets a new version.
 
 ## Work on it

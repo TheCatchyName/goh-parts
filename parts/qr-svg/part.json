@@ -1,1 +1,1 @@
-{ "version": "1.1.0", "title": "QR SVG", "summary": "Draw a QR code as an SVG in a Worker or a browser, with a colour check, from one file." }
+{ "version": "1.2.0", "title": "QR SVG", "summary": "Draw a QR code as an SVG in a Worker or a browser, with colour and error-correction checks and a PNG helper, from one file." }

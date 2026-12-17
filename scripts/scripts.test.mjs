@@ -46,6 +46,16 @@ test('sync pins a copy, check notices a change, and nothing edited is overwritte
   const bad = [['p', 'js', /^use:/], ['p@1.1.0', undefined, /^use:/], ['../p@1.0.0', 'js', /^use:/], ['p@9.9.9', 'js', /no release/], ['p@1.1.0', '../out', /inside the site/]];
   for (const [spec, folder, why] of bad) assert.throws(() => sync(spec, folder, site, lib), { message: why });
 });
+test('types are released beside the file, frozen too, and sync copies them', (t) => {
+  const lib = temp(t), site = temp(t), dir = path.join(lib, 'parts/p/releases');
+  fs.mkdirSync(dir, { recursive: true });
+  release({ name: 'p', version: '1.0.0' }, Buffer.from('a'), dir, 'export const a: 1;');
+  release({ name: 'p', version: '1.0.0' }, Buffer.from('a'), dir, 'export const a: 1;');
+  assert.throws(() => release({ name: 'p', version: '1.0.0' }, Buffer.from('a'), dir, 'export const a: 2;'), /already released/);
+  sync('p@1.0.0', 'js', site, lib);
+  assert.equal(fs.readFileSync(path.join(site, 'js/p-1.0.0.d.ts'), 'utf8'), 'export const a: 1;');
+  assert.deepEqual(check(site), []);
+});
 test('a deleted release cannot be rebuilt with different bytes', (t) => {
   const part = { name: 'p', version: '1.0.0' }, dir = temp(t);
   fs.rmSync(release(part, Buffer.from('a'), dir));

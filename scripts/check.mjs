@@ -250,7 +250,32 @@ for (const name of process.argv[2] ? [process.argv[2]] : ['chromium', 'webkit', 
   ok('qr: the logo hole is filled', (await p.waitForFunction(() => document.querySelector('#qr-logo')?.getAttribute('href') === '/favicon.svg')) !== null && await p.evaluate(() => document.querySelector('#qr-logo').getBBox().width > 1));
   await p.locator('#color').evaluate((e) => { e.value = '#ffee00'; e.dispatchEvent(new Event('input')); });
   ok('qr: a light colour is warned about', /too light/.test(await p.textContent('#message')) && (await p.getAttribute('#code path', 'fill')) === '#ffee00');
-  ok('qr: no CSP violation or error', !(await p.evaluate(() => csp.length)) && !p.bad.length, p.bad.join(' | '));
+  ok('qr: a logo snaps the level to Q', (await p.inputValue('#ecc')) === 'Q');
+  await p.selectOption('#ecc', 'L');
+  ok('qr: below the safe level is drawn, with a warning', /scan to test/.test(await p.textContent('#message')) && (await p.locator('#code path').count()) === 1);
+  await p.selectOption('#ecc', 'Q');
+  await p.click('#png');
+  ok('qr: the demo makes a PNG', (await p.waitForFunction(() => /PNG ready|Could not|Too big/.exec(document.querySelector('#saved').textContent)?.[0])).jsonValue().then((t) => t === 'PNG ready'), await p.textContent('#saved'));
+  const png = await p.evaluate(async () => {
+    const { qrSvg, qrPng } = await import('/qr-svg.js');
+    const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const pixels = async (blob) => { const b = await createImageBitmap(blob), c = canvas(b.width, b.height), x = c.getContext('2d'); x.drawImage(b, 0, 0); return { w: b.width, d: x.getImageData(0, 0, b.width, b.height).data }; };
+    const plain = await pixels(await qrPng(qrSvg('https://example.com/hello', { color: '213469' }), 1024));
+    const seen = new Set();
+    for (let i = 0; i < plain.d.length; i += 4) seen.add(plain.d.slice(i, i + 4).join());
+    const red = canvas(8, 8), rx = red.getContext('2d'); rx.fillStyle = '#f00'; rx.fillRect(0, 0, 8, 8);
+    const href = red.toDataURL();
+    const withLogo = await pixels(await qrPng(qrSvg('GOHS.CC/AB12CD', { logo: true }).replace('<image id="qr-logo"', `<image id="qr-logo" href="${href}"`), 740));
+    const mid = withLogo.d.slice((370 * 740 + 370) * 4, (370 * 740 + 370) * 4 + 3).join();
+    let big; try { await qrPng(qrSvg('a'), 40000); big = 'made'; } catch (e) { big = e.name; }
+    let link; try { await qrPng(qrSvg('a', { logo: true }).replace('<image id="qr-logo"', '<image id="qr-logo" href="/favicon.svg"'), 64); link = 'made'; } catch (e) { link = e.name; }
+    return { w: plain.w, colours: [...seen].sort().join(' '), mid, big, link };
+  });
+  ok('qr: PNG is the size asked, with crisp edges (two colours only)', png.w === 1024 && png.colours === '255,255,255,255 33,52,105,255', JSON.stringify(png));
+  ok('qr: PNG shows a data: URL logo', png.mid === '255,0,0', png.mid);
+  ok('qr: a PNG too big for the device is a RangeError', png.big === 'RangeError', png.big);
+  ok('qr: a logo that is not a data: URL is refused', png.link === 'TypeError', png.link);
+  ok('qr: no CSP violation or error',!(await p.evaluate(() => csp.length)) && !p.bad.length, p.bad.join(' | '));
   await p.context().close();
   p = await open('/qr-svg/?color=%22%3E%3Cb%3Ex');
   await p.waitForSelector('#code svg path');
