@@ -69,3 +69,5 @@ return new Response(svg, { headers: { 'content-type': 'image/svg+xml', 'x-conten
   [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 by Kazuhiko Arase (MIT). Its licence
   notice is kept in the file. "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
 - **Tested:** unit tests (including the built file on its own), and the demo above in Chrome, WebKit and Firefox.
+  1.2.1 was also tried in a real site on an iPhone: PNG at 4096 saved, 8192 gave the too-big error, and codes with and
+  without a logo scanned.
